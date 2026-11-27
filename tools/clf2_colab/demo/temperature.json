@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "heads": {
+    "can_state": {
+      "T": 2.7101384710889302,
+      "classes": [
+        "clean",
+        "dirty"
+      ],
+      "raw_model_sha256": null,
+      "preprocessing": "SYNTHETIC seeded NumPy logits; no image preprocessing",
+      "fit_sha256": "77420de3218b00afb61063f42c1553d9363f628d041b4329c31aa7c924188b54",
+      "n": 600,
+      "class_counts": {
+        "clean": 228,
+        "dirty": 372
+      },
+      "optimization": {
+        "method": "golden-section NLL",
+        "s_bounds": [
+          -10,
+          10
+        ],
+        "iterations": 45,
+        "s": 0.9969997299290145,
+        "boundary_fit": false
+      },
+      "argmax_preserved": true
+    },
+    "cup_state": {
+      "T": 3.099556683994976,
+      "classes": [
+        "clean",
+        "dirty"
+      ],
+      "raw_model_sha256": null,
+      "preprocessing": "SYNTHETIC seeded NumPy logits; no image preprocessing",
+      "fit_sha256": "77420de3218b00afb61063f42c1553d9363f628d041b4329c31aa7c924188b54",
+      "n": 600,
+      "class_counts": {
+        "clean": 247,
+        "dirty": 353
+      },
+      "optimization": {
+        "method": "golden-section NLL",
+        "s_bounds": [
+          -10,
+          10
+        ],
+        "iterations": 45,
+        "s": 1.1312590961019764,
+        "boundary_fit": false
+      },
+      "argmax_preserved": true
+    },
+    "foam_sort": {
+      "T": 3.0083858816113933,
+      "classes": [
+        "colored",
+        "white_clean",
+        "white_dirty"
+      ],
+      "raw_model_sha256": null,
+      "preprocessing": "SYNTHETIC seeded NumPy logits; no image preprocessing",
+      "fit_sha256": "77420de3218b00afb61063f42c1553d9363f628d041b4329c31aa7c924188b54",
+      "n": 600,
+      "class_counts": {
+        "colored": 141,
+        "white_clean": 195,
+        "white_dirty": 264
+      },
+      "optimization": {
+        "method": "golden-section NLL",
+        "s_bounds": [
+          -10,
+          10
+        ],
+        "iterations": 45,
+        "s": 1.101403682969933,
+        "boundary_fit": false
+      },
+      "argmax_preserved": true
+    },
+    "glass_color_9class": {
+      "T": 3.1103322135075127,
+      "classes": [
+        "brown",
+        "brown_multi",
+        "green",
+        "green_multi",
+        "other",
+        "reuse",
+        "reuse_multi",
+        "white",
+        "white_multi"
+      ],
+      "raw_model_sha256": null,
+      "preprocessing": "SYNTHETIC seeded NumPy logits; no image preprocessing",
+      "fit_sha256": "77420de3218b00afb61063f42c1553d9363f628d041b4329c31aa7c924188b54",
+      "n": 600,
+      "class_counts": {
+        "brown": 48,
+        "brown_multi": 66,
+        "green": 49,
+        "green_multi": 61,
+        "other": 58,
+        "reuse": 59,
+        "reuse_multi": 73,
+        "white": 96,
+        "white_multi": 90
+      },
+      "optimization": {
+        "method": "golden-section NLL",
+        "s_bounds": [
+          -10,
+          10
+        ],
+        "iterations": 45,
+        "s": 1.134729541549688,
+        "boundary_fit": false
+      },
+      "argmax_preserved": true
+    },
+    "paper_state": {
+      "T": 3.0610365137555497,
+      "classes": [
+        "clean",
+        "dirty"
+      ],
+      "raw_model_sha256": null,
+      "preprocessing": "SYNTHETIC seeded NumPy logits; no image preprocessing",
+      "fit_sha256": "77420de3218b00afb61063f42c1553d9363f628d041b4329c31aa7c924188b54",
+      "n": 600,
+      "class_counts": {
+        "clean": 231,
+        "dirty": 369
+      },
+      "optimization": {
+        "method": "golden-section NLL",
+        "s_bounds": [
+          -10,
+          10
+        ],
+        "iterations": 45,
+        "s": 1.1187535885937134,
+        "boundary_fit": false
+      },
+      "argmax_preserved": true
+    },
+    "pet_state": {
+      "T": 2.8018786992121907,
+      "classes": [
+        "clean",
+        "dirty",
+        "labeled",
+        "labeled_dirty"
+      ],
+      "raw_model_sha256": null,
+      "preprocessing": "SYNTHETIC seeded NumPy logits; no image preprocessing",
+      "fit_sha256": "77420de3218b00afb61063f42c1553d9363f628d041b4329c31aa7c924188b54",
+      "n": 600,
+      "class_counts": {
+        "clean": 119,
+        "dirty": 147,
+        "labeled": 162,
+        "labeled_dirty": 172
+      },
+      "optimization": {
+        "method": "golden-section NLL",
+        "s_bounds": [
+          -10,
+          10
+        ],
+        "iterations": 45,
+        "s": 1.0302901561898015,
+        "boundary_fit": false
+      },
+      "argmax_preserved": true
+    },
+    "plastic_state": {
+      "T": 2.849117431007955,
+      "classes": [
+        "clean",
+        "dirty"
+      ],
+      "raw_model_sha256": null,
+      "preprocessing": "SYNTHETIC seeded NumPy logits; no image preprocessing",
+      "fit_sha256": "77420de3218b00afb61063f42c1553d9363f628d041b4329c31aa7c924188b54",
+      "n": 600,
+      "class_counts": {
+        "clean": 226,
+        "dirty": 374
+      },
+      "optimization": {
+        "method": "golden-section NLL",
+        "s_bounds": [
+          -10,
+          10
+        ],
+        "iterations": 45,
+        "s": 1.0470092729913298,
+        "boundary_fit": false
+      },
+      "argmax_preserved": true
+    },
+    "vinyl_state": {
+      "T": 2.7503945983588802,
+      "classes": [
+        "clean",
+        "dirty"
+      ],
+      "raw_model_sha256": null,
+      "preprocessing": "SYNTHETIC seeded NumPy logits; no image preprocessing",
+      "fit_sha256": "77420de3218b00afb61063f42c1553d9363f628d041b4329c31aa7c924188b54",
+      "n": 600,
+      "class_counts": {
+        "clean": 245,
+        "dirty": 355
+      },
+      "optimization": {
+        "method": "golden-section NLL",
+        "s_bounds": [
+          -10,
+          10
+        ],
+        "iterations": 45,
+        "s": 1.0117443916970499,
+        "boundary_fit": false
+      },
+      "argmax_preserved": true
+    }
+  }
+}

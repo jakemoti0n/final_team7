@@ -1,0 +1,19 @@
+{
+  "/tmp/opencode/clf2/A/train_colab.py": "ab78e9b0cd5c46fa565f43a14254ee9562854174d50ee7b2ab833091d52b445a",
+  "/tmp/opencode/clf2/A/classifier2_colab_A.ipynb": "2bda06bcd40fb60d1d4b60c27a0ba768c8cb6e207d3240796027e3f4d4422466",
+  "/tmp/opencode/clf2/A/README.md": "b7b9b6d148852acb9530fb405e302b2edc9f193f2605965a99affda960110a2c",
+  "/tmp/opencode/clf2/A/report.md": "4877fec8f9ed8183e349b59f8689db51a335beee14514176a94fa483674fe21f",
+  "/tmp/opencode/clf2/compare/verdict.md": "71b29609d3bbf88c95c543fd767982a7049241648e505b7f1f8a01bdc4699989",
+  "/home/hg/Documents/Recycle-New/onnx224_retrain/export_onnx.py": "99925883b7ce74095e9e299d1a49d0703162730811fb81372341a1cc37823ed2",
+  "/home/hg/Documents/Recycle-New/docs/superpowers/specs/2026-11-27-classifier2-8head-colab-design.md": "b155dce7220a5e2ab20e0a7184ff7580bc9932698f66d32bda331a3adcd71844",
+  "/home/hg/Documents/Recycle-New/pipe_7_trigger/verdict.py": "3584f2d056fe9708ba763605b7cf91322b84d73ff0a368cd1c00c2e559df2db4",
+  "/home/hg/Documents/Recycle-New/pi_reference/5_verdict/verdict.py": "4ab4d81cde3e79b98b1b36c03ffbe514b90ca34f18c6988df3af7de3963f5eb3",
+  "/home/hg/Documents/Recycle-New/onnx224_retrain/model/efficientnet_lite0_can_state.json": "a87ad68a9bba76cc79a3fd84285397aa8742e9077b9f862486321b6a440b6c9f",
+  "/home/hg/Documents/Recycle-New/onnx224_retrain/model/efficientnet_lite0_cup_state.json": "d71c4b1abee1689927439afe5b7c228cfbb02ee5a9d5146271ef14e7e6aa3b71",
+  "/home/hg/Documents/Recycle-New/onnx224_retrain/model/efficientnet_lite0_foam_sort.json": "a5cf6896b587641f9e69d3a13363dbaf9000e596846418d21107d445b94b35df",
+  "/home/hg/Documents/Recycle-New/onnx224_retrain/model/efficientnet_lite0_glass_color_9class.json": "8356706e75f442b95bfed4619301a9aea20de8059ba4a4e2f801fd982900bf98",
+  "/home/hg/Documents/Recycle-New/onnx224_retrain/model/efficientnet_lite0_paper_state.json": "6b8bf78c7556222d731be2729b291a2ac7b68a7919e078b8b385d250118d5929",
+  "/home/hg/Documents/Recycle-New/onnx224_retrain/model/efficientnet_lite0_pet_state.json": "effe7216060ff207c82f99cd68f6ed856bdfca978c4fccb34400712cf81524a6",
+  "/home/hg/Documents/Recycle-New/onnx224_retrain/model/efficientnet_lite0_plastic_state.json": "a0da2eb5241e116503b04cfaf795b491e95e60996e760576328f003e2b151741",
+  "/home/hg/Documents/Recycle-New/onnx224_retrain/model/efficientnet_lite0_vinyl_state.json": "1b71370e89d296f196a8fdaa16005f2b6fd0f669167a03d8bd97a1e92068b29c"
+}

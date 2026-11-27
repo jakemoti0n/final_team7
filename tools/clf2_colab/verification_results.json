@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "class_heads": 8,
+  "notebook_code_cells": 5,
+  "demo_rows_per_split": 4800,
+  "sweep_rows": 808,
+  "temperatures": {
+    "can_state": 2.7101384710889302,
+    "cup_state": 3.099556683994976,
+    "foam_sort": 3.0083858816113933,
+    "glass_color_9class": 3.1103322135075127,
+    "paper_state": 3.0610365137555497,
+    "pet_state": 2.8018786992121907,
+    "plastic_state": 2.849117431007955,
+    "vinyl_state": 2.7503945983588802
+  },
+  "positive_finite_T": true,
+  "argmax_preserved": true,
+  "torch_imported": false,
+  "sources_unchanged": true
+}

@@ -1,0 +1,44 @@
+{
+  "glass_color_9class": [
+    "brown",
+    "brown_multi",
+    "green",
+    "green_multi",
+    "other",
+    "reuse",
+    "reuse_multi",
+    "white",
+    "white_multi"
+  ],
+  "pet_state": [
+    "clean",
+    "dirty",
+    "labeled",
+    "labeled_dirty"
+  ],
+  "plastic_state": [
+    "clean",
+    "dirty"
+  ],
+  "vinyl_state": [
+    "clean",
+    "dirty"
+  ],
+  "paper_state": [
+    "clean",
+    "dirty"
+  ],
+  "cup_state": [
+    "clean",
+    "dirty"
+  ],
+  "foam_sort": [
+    "colored",
+    "white_clean",
+    "white_dirty"
+  ],
+  "can_state": [
+    "clean",
+    "dirty"
+  ]
+}
