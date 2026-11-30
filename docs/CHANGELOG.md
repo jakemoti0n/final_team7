@@ -8,6 +8,18 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-11-30 (93) 하단 디스플레이 장면 ⑤ 나무 그림을 새 픽셀 아트로 교체(웹 `/display`와 Pi `signage` 둘 다). 서버 코드·Bridge 수정 없음
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build` (그림이 UI 빌드에 들어 있음)
+- Raspberry Pi `signage`: `git pull`만 하면 된다. 실행 중이면 3초 안에 새 그림으로 바뀐다(재시작 필요 없음)
+
+**변경**
+- 원본: `signage/assets/images/Pixel Art Tree - Initial/Positive/Negative.png` 세 장을 추가. 두 화면 모두 칸이 정사각형이라 정사각형으로 맞췄다. Initial·Positive는 원래 정사각형, Negative만 3:2(1888×1248)라 양쪽 글자 팻말(「Merry Christmas」, 「지구가 아파요…」)을 빼고 별부터 선물까지 나무가 보이게 (440, 10)에서 1135 px 정사각형으로 잘랐다(그림 위에 글자 없음 규칙)
+- 웹 `/display`: `dashboard/ui/src/assets/display/tree-*.webp`를 새 원본에서 900 px WebP(품질 80)로 다시 만듦, 장마다 68~151 KB. 파일 이름이 같아 코드는 주석만 고침. `ui/DESIGN.md` §6 갱신
+- Pi `signage`: `assets/images/tree_*.png`를 새 원본에서 1024 px PNG로 덮어씀(1.2~1.6 MB). 앱은 그림을 비율 유지로 넣으므로 잘라 두지 않으면 Negative가 위아래 빈 납작한 그림이 된다. 설정·코드는 그대로, `signage/README.md`에 만드는 법을 적음
+- 시험: 단위 88·디스플레이 e2e 12 통과(Chrome), signage 75 통과. signage 장면을 세 상태로 직접 그려 그림이 880 px 칸에 꽉 차는 것을 확인
+
 ## 2026-11-27 (92) 하단 디스플레이 장면 ⑤ 나무 문구를 `display.json`에서 바꾸기. Bridge 수정 없음
 
 **할 일**

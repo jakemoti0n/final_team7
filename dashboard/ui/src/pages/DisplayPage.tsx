@@ -9,7 +9,8 @@ import {
 } from '../features/display/display'
 
 const WIDTH = 1920, HEIGHT = 1080
-// 장면 ⑤ 나무 그림. 원본은 signage/assets/images/tree_*.png (1024 px, 장마다 2 MB), 키오스크용으로 900 px WebP로 줄인 것
+// 장면 ⑤ 나무 그림. 원본은 signage/assets/images/「Pixel Art Tree - *.png」(장마다 1.5~3 MB), 키오스크용으로 가운데를 정사각형으로 잘라 900 px WebP로 줄인 것.
+// Negative만 3:2라 양쪽 팻말(글자)을 빼고 나무가 보이게 (440, 10)에서 1135 px 정사각형으로 자름
 const TREES: Record<EcoTree, string> = {
   initial: new URL('../assets/display/tree-initial.webp', import.meta.url).href,
   positive: new URL('../assets/display/tree-positive.webp', import.meta.url).href,
