@@ -179,3 +179,24 @@ def test_broken_screen_yaml_and_paint_error_do_not_crash(qapp, project):  # 시�
     p.end()
     stage.next_screen()
     stage.deleteLater()
+
+
+def test_seconds_left_shows_only_while_rotating(qapp, project):  # 왼쪽 아래 남은 시간 (웹 /display와 같다)
+    ctx, screens = make_ctx(project, rotation=[{"id": "clock_schedule", "duration_seconds": 12},
+                                               {"id": "bin_status", "duration_seconds": 5}])
+    stage = Stage(ctx, screens)
+    assert stage.seconds_left() == 12          # 막 시작: 지금 화면 길이 그대로 (올림)
+    stage.next_screen()
+    assert stage.seconds_left() == 5           # 다음 화면은 제 길이부터
+    stage.paused = True                         # P로 멈추면 숫자도 없다
+    assert stage.seconds_left() is None
+    stage.paused = False
+    stage.deleteLater()
+
+    ctx, screens = make_ctx(project, rotation=[{"id": "eco_feedback", "duration_seconds": 12}])
+    one = Stage(ctx, screens)                   # 화면 하나면 넘길 것이 없어 숨긴다
+    assert one.seconds_left() is None
+    one.deleteLater()
+    pinned = Stage(*make_ctx(project), pinned="bin_status")   # --screen 고정
+    assert pinned.seconds_left() is None
+    pinned.deleteLater()

@@ -611,7 +611,10 @@ button.danger:hover:not(:disabled){background:var(--color-bad-bg)}
 .display-closed{margin:32px 48px;height:calc(100% - 64px);box-sizing:border-box;display:grid;place-content:center;text-align:center;gap:16px}
 .display-closed h1{font-size:64px;margin:0}
 .display-closed p{font-size:40px;margin:0;color:var(--color-text-muted)}
-.display-demo{position:absolute;z-index:3;left:48px;bottom:6px;background:var(--color-warn-bg);color:var(--color-warn-fg);
+/* 아래 왼쪽 모서리(진행 점 줄): 장면 남은 시간 + 데모 표시. 운영자용 작은 글자라 40 px 규칙에서 뺀다 */
+.display-corner{position:absolute;z-index:3;left:48px;bottom:6px;display:flex;align-items:center;gap:12px}
+.display-left{font-size:22px;font-variant-numeric:tabular-nums;color:var(--color-text-muted)}
+.display-demo{background:var(--color-warn-bg);color:var(--color-warn-fg);
   border:1px solid var(--color-warn-border);border-radius:999px;padding:4px 18px;font-size:22px;font-weight:700}
 
 /* 장면 ④ 「LIMBO가 지나갑니다」: 지금 장면 위 진녹 반투명 카드 (HUD·진행 점은 그대로 보인다) */

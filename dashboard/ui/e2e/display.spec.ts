@@ -18,14 +18,14 @@ function telemetry(patrol: boolean) {
 
 const screen = (page: Page) => page.getByTestId('display-screen')
 
-/** 화면에 보이는 글자 중 가장 작은 글자 크기(px, 1920×1080 기준). DEMO 표시·소리 안내(운영자용)는 뺀다 */
+/** 화면에 보이는 글자 중 가장 작은 글자 크기(px, 1920×1080 기준). DEMO 표시·남은 시간·소리 안내(운영자용)는 뺀다 */
 const smallestText = (page: Page) => page.evaluate(() => {
   const root = document.querySelector('[data-testid=display-screen]')!
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   let smallest = Infinity
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const el = node.parentElement!
-    if (!node.textContent!.trim() || el.closest('.display-demo, .display-sound-hint, .display-mark')) continue
+    if (!node.textContent!.trim() || el.closest('.display-demo, .display-left, .display-sound-hint, .display-mark')) continue
     const box = el.getBoundingClientRect()
     if (box.width === 0 || box.height === 0) continue
     smallest = Math.min(smallest, parseFloat(getComputedStyle(el).fontSize))
@@ -64,6 +64,7 @@ test('display demo: robot place, schedule, QR, then the pamphlet with a small QR
   await expect(page.locator('[data-testid=display-event][data-state=now]')).toContainText('LIMBO 데모')
   await expect(page.getByTestId('display-message')).toHaveText('쓰레기는 LIMBO에게 주세요.')
   await expect(page.getByTestId('display-dots').locator('i')).toHaveCount(4)       // ① ② ① ⑤
+  await expect(page.getByTestId('display-left')).toHaveText(/^\d+$/)   // 아래 왼쪽 작은 남은 시간 (DEMO 표시 옆)
   // 13.3인치 하단 화면에서 읽히게 본문은 40 px 이상 (PRD v0.3.6). DEMO 표시는 운영 화면에 없으므로 뺀다
   expect(await smallestText(page)).toBeGreaterThanOrEqual(40)
   // 조작 없는 화면: 단추·링크·사이드바가 없다
@@ -71,6 +72,9 @@ test('display demo: robot place, schedule, QR, then the pamphlet with a small QR
   await expect(page.getByRole('link')).toHaveCount(0)
   // 데모 로봇은 3 s에 출발해 「지나갑니다」가 5 s 뜬다. 그동안 회전은 멈췄다가 이어 간다
   await expect(page.getByTestId('display-passing')).toBeVisible({ timeout: 8000 })
+  const frozen = await page.getByTestId('display-left').textContent()               // 오버레이 동안 남은 시간도 멈춘다
+  await page.waitForTimeout(2000)
+  if (await page.getByTestId('display-passing').count()) await expect(page.getByTestId('display-left')).toHaveText(frozen!)
   await expect(page.getByTestId('display-passing')).toHaveCount(0, { timeout: 8000 })
   // 멈추지 않았다면 출발 뒤 12 s(오버레이가 내려가고 약 4 s)에 ②로 넘어갔을 것: 6 s 뒤에도 ①이어야 한다
   await page.waitForTimeout(6000)
@@ -135,6 +139,7 @@ test('display shows the live robot from the server and survives losing the serve
   await page.route('**/api/v1/visitor/state', route => route.fulfill({ status: 404, json: { error: { code: 'visitor_disabled', message: '' } } }))
   await expect(page.getByTestId('display-closed')).toBeVisible({ timeout: 8000 })
   await expect(page.getByTestId('display-dots')).toHaveCount(0)
+  await expect(page.getByTestId('display-left')).toHaveCount(0)
 })
 
 test('display rotates ① → ② → ① and stays on ① while the robot is idle', async ({ page, request }) => {
@@ -159,6 +164,7 @@ test('display rotates ① → ② → ① and stays on ① while the robot is id
       await page.waitForTimeout(1000)
     }
     await expect(page.getByTestId('display-dots')).toBeVisible()
+    await expect(page.getByTestId('display-left')).toHaveCount(0)                    // ① 고정 중에는 남은 시간 없음
   } finally {
     clearInterval(bridge)
   }

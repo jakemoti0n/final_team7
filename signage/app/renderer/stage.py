@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import time
 from datetime import datetime
 
@@ -28,6 +29,7 @@ class Stage(QWidget):
         self.design_h = int(ctx.cfg["display"]["height"])
         self.index = 0
         self.paused = False
+        self._rotate_ends = 0.0
         self._errors = ChangeLogger(log)
         self.setWindowTitle("Automaton 하단 디스플레이")
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
@@ -67,12 +69,20 @@ class Stage(QWidget):
         rot = self.rotation
         self.index %= len(rot)
         if not self.paused:
-            self._rotate.start(int(float(rot[self.index]["duration_seconds"]) * 1000))
+            ms = int(float(rot[self.index]["duration_seconds"]) * 1000)
+            self._rotate_ends = time.monotonic() + ms / 1000   # 남은 시간 표시용 (QTimer.remainingTime은 거친 타이머라 길게 나온다)
+            self._rotate.start(ms)
 
     def next_screen(self, step: int = 1) -> None:
         self.index = (self.index + step) % len(self.rotation)
         self._start_rotation_timer()
         self.update()
+
+    def seconds_left(self) -> int | None:
+        """지금 화면이 끝날 때까지 남은 초(올림). 순환하지 않을 때(한 화면 고정·화면 하나·P로 멈춤)는 None"""
+        if self.pinned or len(self.rotation) < 2 or self.paused or not self._rotate.isActive():
+            return None
+        return max(1, math.ceil(self._rotate_ends - time.monotonic() - 1e-3))
 
     def _schedule_tick(self) -> None:
         ms_to_next_second = 1000 - int(time.time() * 1000) % 1000
@@ -118,6 +128,12 @@ class Stage(QWidget):
             p.fillRect(full, color(th, "background"))
             if self._errors.log(screen.screen_id, logging.ERROR, f"화면 {screen.screen_id} 그리기 실패: {e!r}"):
                 log.exception("상세")
+        left = self.seconds_left()
+        if left is not None:  # 왼쪽 아래 작은 남은 시간 (숫자만, 웹 /display와 같다). 운영자용이라 작고 흐리게
+            p.setPen(color(th, "muted"))
+            p.setFont(self.ctx.fonts.font({"size": 22}))
+            p.drawText(QRectF(48, self.design_h - 46, 200, 40),
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), str(left))
         if self.ctx.demo and self.ctx.cfg["mock_data"].get("visible_demo_badge", True):
             draw_badge(p, self.ctx.fonts, QRectF(self.design_w * 0.95 - 200, self.design_h * 0.95 - 56, 200, 56), "DEMO",
                        color(th, "demo_badge"), color(th, "background"))

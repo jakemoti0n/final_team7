@@ -8,6 +8,17 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-01 (95) 하단 디스플레이 왼쪽 아래에 지금 장면의 남은 시간(초, 숫자만)을 작게 표시(웹 `/display`와 Jetson `signage` 둘 다). 서버 코드·Bridge 수정 없음
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build` (UI 빌드에 들어 있음)
+- Jetson `signage`: `git pull` 뒤 앱을 다시 켠다(코드 변경)
+
+**변경**
+- 웹 `/display`: 진행 점 줄 왼쪽에 22 px 흐린 숫자(「DEMO · 가상 데이터」는 그 오른쪽). 순환할 때만 보이고 ① 고정(로봇 대기·끊김)·안내 꺼짐·순환 칸이 하나면 없음. 「지나갑니다」가 떠 있는 동안은 숫자도 멈춘다. 운영자용 작은 표시라 본문 40 px 규칙에서 뺐다. 계산은 `display.ts`의 `secondsLeft`(올림)
+- Jetson `signage`: 같은 자리·크기(`theme.muted` 색). 순환할 때만 보이고 `P`로 멈춤·`--screen` 고정·`rotation`이 한 화면이면 없음. 남은 시간은 화면이 바뀔 때 적어 둔 끝 시각으로 센다(`QTimer.remainingTime`은 거친 타이머라 길게 나옴)
+- 시험: 단위 1 추가(90 통과), 디스플레이 e2e에 남은 시간 확인 추가(12 통과, Chrome), signage 1 추가(91 통과). `ui/DESIGN.md` §6·`signage/README.md`
+
 ## 2026-12-01 (94) 하단 디스플레이 장면 ⑤ 나무 그림을 성공률에 따라 5단계로(웹 `/display`와 Jetson `signage` 둘 다). 문구는 3상태 그대로. Bridge 수정 없음
 
 **할 일**

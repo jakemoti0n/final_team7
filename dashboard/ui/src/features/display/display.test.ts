@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_TIMING, NO_PASSING, advance, demoDisplayContent, demoEco, ECO_TEXT, ecoText, locationText, locksRotation, parseDisplayContent, passingStep, passingText,
-  pickEvents, pickRobot, rotationPlan, titleSize, topic, type DisplayEvent, type Passing, type Rotation,
+  pickEvents, pickRobot, rotationPlan, secondsLeft, titleSize, topic, type DisplayEvent, type Passing, type Rotation,
 } from './display'
 import { qrModules, qrPath } from './qr'
 import { areaAt, demoVisitorState, parseVisitorState, type VisitorRobot, type VisitorState } from '../visitor/visitor'
@@ -112,6 +112,17 @@ describe('rotation rule R', () => {
     expect(r).toEqual({ slot: 0, startedAt: 3600 * s, round: 5 })
     const shrunk = advance({ slot: 2, startedAt: 0, round: 0 }, rotationPlan(DEFAULT_TIMING, 0, false), 10 * s, false)
     expect(shrunk.slot).toBe(0)
+  })
+
+  it('counts the seconds left in the current slot', () => {
+    const plan = rotationPlan(DEFAULT_TIMING, 1, false, true)   // ① 40 → ② 30 → ① 40 → ⑤ 15
+    const r: Rotation = { slot: 0, startedAt: 0, round: 0 }
+    expect(secondsLeft(r, plan, 0)).toBe(40)
+    expect(secondsLeft(r, plan, 0.5 * s)).toBe(40)          // 올림
+    expect(secondsLeft(r, plan, 39.5 * s)).toBe(1)
+    expect(secondsLeft(r, plan, 40 * s)).toBe(30)           // 회전 상태가 늦어도 다음 칸으로 넘겨 센다
+    expect(secondsLeft(r, plan, 110 * s)).toBe(15)            // 40+30+40 뒤 ⑤
+    expect(secondsLeft(r, [], 0)).toBeNull()
   })
 
   it('locks only for offline or idle robots', () => {

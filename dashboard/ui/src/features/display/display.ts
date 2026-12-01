@@ -184,6 +184,16 @@ export function advance(r: Rotation, plan: Slot[], now: number, locked: boolean)
   return slot === r.slot && startedAt === r.startedAt && round === r.round ? r : { slot, startedAt, round }
 }
 
+/**
+ * 지금 칸이 끝날 때까지 남은 초(올림). 화면 아래 왼쪽 작은 표시용. advance로 now까지 넘긴 뒤 계산하므로
+ * 회전 상태가 한 박자 늦게 갱신돼도 0이나 음수가 나오지 않는다. 칸이 없으면 null
+ */
+export function secondsLeft(r: Rotation, plan: Slot[], now: number): number | null {
+  if (plan.length === 0) return null
+  const at = advance(r, plan, now, false)
+  return Math.max(1, Math.ceil((at.startedAt + plan[at.slot].seconds * 1000 - now) / 1000))
+}
+
 /** 로봇 상태가 ① 고정 조건인가 */
 export const locksRotation = (robot: VisitorRobot | null) => robot !== null && (robot.status === 'offline' || robot.status === 'idle')
 

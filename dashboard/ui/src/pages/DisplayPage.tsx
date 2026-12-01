@@ -5,7 +5,7 @@ import { QrCode } from '../features/display/QrCode'
 import { useDisplaySound } from '../features/display/useDisplaySound'
 import {
   DEFAULT_TIMING, NO_PASSING, advance, demoEco, ecoText, localTime, locationText, locksRotation, passingStep, passingText, pickEvents, pickRobot,
-  rotationPlan, titleSize, topic, type DisplayContent, type DisplaySlide, type EcoPicture, type EcoWords, type Passing, type Rotation,
+  rotationPlan, secondsLeft, titleSize, topic, type DisplayContent, type DisplaySlide, type EcoPicture, type EcoWords, type Passing, type Rotation,
 } from '../features/display/display'
 
 const WIDTH = 1920, HEIGHT = 1080
@@ -75,6 +75,11 @@ export function DisplayPage({ demo, robotId }: { demo: boolean; robotId: string 
     setRotation(r => advance(held ? { ...r, startedAt: r.startedAt + held } : r, plan, t, locked))
   }, [now, plan, locked, passingShown])
 
+  // 아래 왼쪽 작은 남은 시간: 회전할 때만. 「지나갑니다」가 떠 있는 동안은 멈춘 시각으로 세어 숫자도 멈춘다
+  const held = heldSince.current === null ? 0 : now.getTime() - heldSince.current
+  const left = closed || locked || plan.length < 2 ? null
+    : secondsLeft(held ? { ...rotation, startedAt: rotation.startedAt + held } : rotation, plan, now.getTime())
+
   const scene = closed ? 'closed' : plan[rotation.slot]?.scene ?? 'location'
   const slide = slides.length ? slides[rotation.round % slides.length] : null
   const visitorUrl = `${location.origin}/visitor`
@@ -99,7 +104,10 @@ export function DisplayPage({ demo, robotId }: { demo: boolean; robotId: string 
       {sound.blocked && !closed && <div className="display-sound-hint" data-testid="display-sound-hint">화면을 한 번 누르면 안내 소리가 켜져요</div>}
       {!closed && plan.length > 1 && <footer className="display-dots" aria-hidden="true" data-testid="display-dots">
         {plan.map((_, i) => <i key={i} className={i === rotation.slot ? 'on' : undefined} />)}</footer>}
-      {demo && <div className="display-demo" data-testid="display-demo">DEMO · 가상 데이터</div>}
+      {(left !== null || demo) && <div className="display-corner">
+        {left !== null && <span className="display-left" data-testid="display-left" aria-hidden="true">{left}</span>}
+        {demo && <span className="display-demo" data-testid="display-demo">DEMO · 가상 데이터</span>}
+      </div>}
     </div>
   </div>
 }
