@@ -41,7 +41,7 @@ def show_processing():
 def show_result(cls_id):
     try:
         return _send(f"page {CLASS_PAGE[int(cls_id)]}")
-    except (KeyError, ValueError):
+    except (KeyError, ValueError, TypeError):
         return _send(f"page {PAGE_WRONG}")
 
 
