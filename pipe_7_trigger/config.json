@@ -1,0 +1,73 @@
+{
+  "gpio": {
+    "numbering": "BCM",
+    "chip": 4,
+    "dout": 19,
+    "sck": 26,
+    "dout2": 20,
+    "sck2": 21,
+    "channel": "A",
+    "gain": 128,
+    "sps": 10,
+    "polarity": 1,
+    "clock_high_us": 2,
+    "clock_low_us": 2
+  },
+  "calibration": {
+    "counts_per_g": null,
+    "sigma_f_g": 0.5,
+    "samples": 50
+  },
+  "trigger": {
+    "poll_hz": 10,
+    "average_samples": 5,
+    "T_on_g": 60.0,
+    "T_off_g": 20.0,
+    "on_hold_s": 0.3,
+    "window_s": 1.0,
+    "stable_hold_s": 2.0,
+    "stable_range_g": 2.0,
+    "sigma_multiplier": 3.0,
+    "max_trend_g_s": 1.0,
+    "stability_timeout_s": 10.0,
+    "empty_stable_s": 5.0,
+    "minimum_interval_s": 1.0,
+    "overweight_on_g": 8000.0,
+    "overweight_off_g": 7500.0,
+    "overweight_hold_s": 2.0,
+    "overweight_log_interval_s": 60.0,
+    "pair_enabled": false
+  },
+  "paths": {
+    "state": "/home/automaton/pipe/7_trigger/state.json",
+    "lock": "/tmp/weight_trigger.lock",
+    "pipeline_lock": "/tmp/weight_trigger_pipeline.lock",
+    "python": "/home/automaton/venv_onnx/bin/python",
+    "detect": "/home/automaton/pipe/2_detect/detect_one.py",
+    "verdict": "/home/automaton/pipe/5_verdict/verdict.py",
+    "cwd": "/home/automaton/pipe",
+    "run_manifest": "/tmp/run.json",
+    "boxes_template": "/tmp/boxes.{run_id}.json",
+    "still_template": "/tmp/still.{run_id}.jpg",
+    "model_dirs": [
+      "/home/automaton/pipe/7_trigger/model_retrain",
+      "/home/automaton/pipe/7_trigger/model"
+    ]
+  },
+  "timeouts": {
+    "hx711_ready_s": 0.6,
+    "subprocess_s": 60.0,
+    "pipeline_lock_s": 1.0,
+    "retry_s": 1.0
+  },
+  "report": {
+    "enabled": false,
+    "endpoint": "",
+    "outbox_dir": "/tmp",
+    "state_dir": "/home/automaton/pipe/7_trigger",
+    "sent_dir": "/home/automaton/pipe/7_trigger/sent",
+    "failed_dir": "/home/automaton/pipe/7_trigger/failed",
+    "timeout_s": 10.0,
+    "max_attempts": 5
+  }
+}
