@@ -23,7 +23,7 @@ def _send(cmd):
     if serial is None:
         return False
     try:
-        s = serial.Serial(PORT, BAUD, timeout=0.3)
+        s = serial.Serial(PORT, BAUD, timeout=0.3, write_timeout=0.3)
         try:
             s.write(cmd.encode("ascii") + b"\xff\xff\xff")
             s.flush()
