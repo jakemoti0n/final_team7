@@ -166,7 +166,7 @@ export function rotationPlan(timing: DisplayTiming, slideCount: number, hasCount
 export interface Rotation { slot: number; startedAt: number; round: number }
 
 /**
- * now(ms)에 보일 칸으로 넘긴다. locked면 ①에 머문다(로봇 연결 끊김·대기 중: PRD v0.3 R 「① 고정」).
+ * now(ms)에 보일 칸으로 넘긴다. locked면 ①에 머문다(로봇 연결 끊김: PRD v0.3.9 R 「① 고정」).
  * 칸 구성이 바뀌어 번호가 넘치면 처음부터. 화면이 오래 멈췄다 깨어나면(탭 숨김 등) 지금부터 다시 센다.
  */
 export function advance(r: Rotation, plan: Slot[], now: number, locked: boolean): Rotation {
@@ -194,8 +194,8 @@ export function secondsLeft(r: Rotation, plan: Slot[], now: number): number | nu
   return Math.max(1, Math.ceil((at.startedAt + plan[at.slot].seconds * 1000 - now) / 1000))
 }
 
-/** 로봇 상태가 ① 고정 조건인가 */
-export const locksRotation = (robot: VisitorRobot | null) => robot !== null && (robot.status === 'offline' || robot.status === 'idle')
+/** 로봇 상태가 ① 고정 조건인가. 연결 끊김만 (v0.3.9: 대기 중에는 팜플렛·나무도 보여 준다. 쉬는 동안 ②⑤가 아예 안 나오던 것) */
+export const locksRotation = (robot: VisitorRobot | null) => robot !== null && robot.status === 'offline'
 
 // ---- 장면 ④ 「LIMBO가 지나갑니다」 ----
 /**

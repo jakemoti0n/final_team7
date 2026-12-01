@@ -142,12 +142,13 @@ test('display shows the live robot from the server and survives losing the serve
   await expect(page.getByTestId('display-left')).toHaveCount(0)
 })
 
-test('display rotates ① → ② → ① and stays on ① while the robot is idle', async ({ page, request }) => {
+test('display rotates ① → ② → ①, keeps rotating while idle, and stays on ① while the robot is disconnected', async ({ page, request }) => {
+  test.setTimeout(60000)
   await shortContent(page)
   const send = async (patrol: boolean) => expect((await request.post('/api/v1/telemetry', { data: telemetry(patrol) })).ok()).toBe(true)
   await send(true)
-  let patrol = true
-  const bridge = setInterval(() => { void send(patrol).catch(() => {}) }, 1000)
+  let patrol: boolean | null = true   // null: 보내지 않음 (연결 끊김)
+  const bridge = setInterval(() => { if (patrol !== null) void send(patrol).catch(() => {}) }, 1000)
   try {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('/display')
@@ -155,10 +156,16 @@ test('display rotates ① → ② → ① and stays on ① while the robot is id
     await expect(screen(page)).toHaveAttribute('data-scene', 'slides', { timeout: 6000 })
     await expect(page.getByTestId('display-slide')).toHaveAttribute('data-file', 'e2e.svg')
     await expect(screen(page)).toHaveAttribute('data-scene', 'location', { timeout: 6000 })
-    // 대기 중(순찰 안 함)이면 ①에 머문다 (PRD v0.3 R)
+    // 대기 중(순찰 안 함)에도 순환한다 (PRD v0.3.9 R)
     patrol = false
     await send(false)
     await expect(page.getByTestId('display-hud-status')).toHaveText('LIMBO-01 대기 중', { timeout: 6000 })
+    await expect(screen(page)).toHaveAttribute('data-scene', 'slides', { timeout: 6000 })
+    await expect(page.getByTestId('display-left')).toBeVisible()
+    // 로봇 연결이 끊기면(bridge_disconnect_s 10 s) ①에 머문다
+    patrol = null
+    await expect(page.getByTestId('display-hud-status')).toHaveText('LIMBO-01 연결 끊김', { timeout: 15000 })
+    await expect(screen(page)).toHaveAttribute('data-scene', 'location', { timeout: 3000 })
     for (let i = 0; i < 5; i++) {
       await expect(screen(page)).toHaveAttribute('data-scene', 'location')
       await page.waitForTimeout(1000)

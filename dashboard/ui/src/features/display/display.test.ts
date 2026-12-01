@@ -125,9 +125,9 @@ describe('rotation rule R', () => {
     expect(secondsLeft(r, [], 0)).toBeNull()
   })
 
-  it('locks only for offline or idle robots', () => {
+  it('locks only for offline robots', () => {
     expect(locksRotation(robot({ status: 'offline' }))).toBe(true)
-    expect(locksRotation(robot({ status: 'idle' }))).toBe(true)
+    expect(locksRotation(robot({ status: 'idle' }))).toBe(false)      // 대기 중에도 순환 (v0.3.9)
     expect(locksRotation(robot({ status: 'paused' }))).toBe(false)
     expect(locksRotation(robot({ status: 'checking' }))).toBe(false)
     expect(locksRotation(null)).toBe(false)
