@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { visitorStatus, type EcoTree, type EcoView, type VisitorRobot } from '../features/visitor/visitor'
+import { visitorStatus, type EcoView, type VisitorRobot } from '../features/visitor/visitor'
 import { useDisplayData } from '../features/display/useDisplayData'
 import { QrCode } from '../features/display/QrCode'
 import { useDisplaySound } from '../features/display/useDisplaySound'
 import {
   DEFAULT_TIMING, NO_PASSING, advance, demoEco, ecoText, localTime, locationText, locksRotation, passingStep, passingText, pickEvents, pickRobot,
-  rotationPlan, titleSize, topic, type DisplayContent, type DisplaySlide, type EcoWords, type Passing, type Rotation,
+  rotationPlan, titleSize, topic, type DisplayContent, type DisplaySlide, type EcoPicture, type EcoWords, type Passing, type Rotation,
 } from '../features/display/display'
 
 const WIDTH = 1920, HEIGHT = 1080
-// 장면 ⑤ 나무 그림. 원본은 signage/assets/images/「Pixel Art Tree - *.png」(장마다 1.5~3 MB), 키오스크용으로 가운데를 정사각형으로 잘라 900 px WebP로 줄인 것.
-// Negative만 3:2라 양쪽 팻말(글자)을 빼고 나무가 보이게 (440, 10)에서 1135 px 정사각형으로 자름
-const TREES: Record<EcoTree, string> = {
-  initial: new URL('../assets/display/tree-initial.webp', import.meta.url).href,
-  positive: new URL('../assets/display/tree-positive.webp', import.meta.url).href,
-  negative: new URL('../assets/display/tree-negative.webp', import.meta.url).href,
+// 장면 ⑤ 나무 그림 5단계. 원본은 signage/assets/images/「Tree - 0P·25P·50P·75P·100P」(정사각형, 장마다 0.3~1.4 MB),
+// 키오스크용으로 900 px WebP로 줄인 것 (장마다 24~54 KB)
+const TREES: Record<EcoPicture, string> = {
+  0: new URL('../assets/display/tree-0.webp', import.meta.url).href,
+  25: new URL('../assets/display/tree-25.webp', import.meta.url).href,
+  50: new URL('../assets/display/tree-50.webp', import.meta.url).href,
+  75: new URL('../assets/display/tree-75.webp', import.meta.url).href,
+  100: new URL('../assets/display/tree-100.webp', import.meta.url).href,
 }
 
 /** 1920×1080 화면을 창 크기에 맞춰 비율을 지키며 줄이고 늘린다 (남는 곳은 검게) */
@@ -177,8 +179,8 @@ function MiniQr({ visitorUrl }: { visitorUrl: string }) {
 /** 장면 ⑤ 환경 피드백: 왼쪽 나무 그림, 오른쪽 문구, 오른쪽 아래 작은 QR. 그림 위에 글자를 얹지 않는다 */
 function EcoScene({ eco, words, visitorUrl }: { eco: EcoView | null; words?: Partial<EcoWords>; visitorUrl: string }) {
   const text = ecoText(eco, words)
-  return <div className="display-eco" data-testid="display-eco" data-tree={text.tree}>
-    <img className="display-eco-tree" src={TREES[text.tree]} alt="" aria-hidden="true" />
+  return <div className="display-eco" data-testid="display-eco" data-tree={text.tree} data-picture={text.picture}>
+    <img className="display-eco-tree" src={TREES[text.picture]} alt="" aria-hidden="true" />
     <section className="display-eco-text">
       <div className="display-eco-kicker" data-testid="display-eco-kicker">{text.kicker}</div>
       <h1 data-testid="display-eco-title">{text.title}</h1>

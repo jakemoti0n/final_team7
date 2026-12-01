@@ -21,9 +21,12 @@ export interface VisitorState {
   server_utc: string; robots: VisitorRobot[]; operating: number; map: VisitorMap | null; guide?: string | null; display?: string | null
   eco?: EcoView | null
 }
+/** 나무 문구 상태 (3가지) */
 export type EcoTree = 'initial' | 'positive' | 'negative'
-/** 서버가 판정한 나무 상태. 숫자(성공률·건수·확인 방법)는 positive·negative일 때만 */
-export interface EcoView { state: EcoTree; rate_percent?: number; correct?: number; total?: number; method?: string }
+/** 나무 그림 단계 (판정이 났을 때 1~4, 장식·선물이 늘어남). 1·2는 negative, 3·4는 positive */
+export type EcoLevel = 1 | 2 | 3 | 4
+/** 서버가 판정한 나무 상태. 단계와 숫자(성공률·건수·확인 방법)는 positive·negative일 때만 */
+export interface EcoView { state: EcoTree; level?: EcoLevel; rate_percent?: number; correct?: number; total?: number; method?: string }
 /** 방문자용 안내 약도 (관제 화면 '약도 편집'에서 그림). 기준점·지도 이름·순찰 지점은 없다 */
 export interface VisitorGuide {
   revision: string; bounds: Bounds; categories: Category[]; areas: Area[]; markers: Marker[]
@@ -67,6 +70,8 @@ function validEco(e: EcoView) {
   if (!e || typeof e !== 'object') return false
   if (e.state === 'initial') return true
   if (e.state !== 'positive' && e.state !== 'negative') return false
+  // 단계는 문구 상태와 맞아야 한다 (1·2 부정, 3·4 긍정)
+  if (!(e.state === 'negative' ? [1, 2] : [3, 4]).includes(e.level as number)) return false
   const { rate_percent: rate, correct, total, method } = e
   return Number.isInteger(correct) && Number.isInteger(total) && correct! >= 0 && total! > 0 && correct! <= total!
     && finite(rate) && rate! >= 0 && rate! <= 100 && typeof method === 'string'

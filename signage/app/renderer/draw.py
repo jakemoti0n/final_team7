@@ -106,7 +106,7 @@ def draw_badge(p: QPainter, fonts: FontBook, r: QRectF, text: str, bg: QColor, f
 
 
 class ImagePainter:
-    """이미지를 비율 유지로 영역에 맞춰 그린다. 실제 화면 픽셀 크기로 한 번 줄여 캐시 (Pi 부하 감소)."""
+    """이미지를 비율 유지로 영역에 맞춰 그린다. 실제 화면 픽셀 크기로 한 번 줄여 캐시 (Jetson 부하 감소)."""
 
     def __init__(self):
         self._cache: dict[tuple, QImage] = {}

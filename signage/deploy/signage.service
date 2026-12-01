@@ -1,18 +1,21 @@
-# 부팅 후 그래픽 로그인 세션에서 하단 디스플레이 자동 실행 (systemd 사용자 유닛, PRD FR-20)
-# 아직 Raspberry Pi 실기에서 검증하지 않음. 설치 방법은 README "부팅 시 자동 실행" 참고.
+# v0.2 PySide6 하단 디스플레이: 그래픽 로그인 세션이 뜨면 전체 화면으로 (systemd 사용자 유닛, PRD v0.2 FR-20)
+# 로봇의 Jetson Orin Nano(Ubuntu 24.04, GNOME)에서 쓴다. 아직 Jetson 실기에서 검증하지 않음.
+# 설치: signage/README.md 「7. 부팅 시 자동 실행」. 저장소가 ~/limbo가 아니면 ExecStart 경로를 고친다.
+# /display 키오스크(display-kiosk.service)와 같은 화면을 쓰므로 둘 중 하나만 켠다.
 [Unit]
-Description=Automaton 로봇 하단 디스플레이
+Description=LIMBO 로봇 하단 디스플레이 (v0.2 PySide6)
 PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
 Type=simple
-# 경로는 설치 위치에 맞게 고친다
 ExecStart=%h/limbo/signage/run.sh --fullscreen
+# 앱이 죽어도 3초 뒤 다시 띄운다
 Restart=always
 RestartSec=3
-# Wayland(Raspberry Pi OS Bookworm 기본)에서 안 뜨면 xcb로 바꿔 본다
-Environment=QT_QPA_PLATFORM=wayland;xcb
+# X11(xcb)을 먼저, 안 되면 Wayland. Jetson의 GNOME은 X11(Xorg) 세션인 경우가 많고, Wayland 세션이어도 XWayland로 xcb가 뜬다.
+# 화면이 안 뜨면 `echo $XDG_SESSION_TYPE`으로 세션 종류를 보고 하나만 남겨 시험한다
+Environment=QT_QPA_PLATFORM=xcb;wayland
 
 [Install]
 WantedBy=graphical-session.target

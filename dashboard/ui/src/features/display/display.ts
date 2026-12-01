@@ -1,6 +1,6 @@
 // 로봇 하단 디스플레이(/display)의 데이터와 규칙. 화면 없이 시험할 수 있게 순수 함수로 둔다.
 // 근거: signage/docs/PRD_로봇_하단_디스플레이_v0.3.md (장면 ①-Q1·②-A·④-A·⑤ 나무, 회전 규칙 R)
-import { visitorStatus, type EcoTree, type EcoView, type VisitorRobot, type VisitorState } from '../visitor/visitor'
+import { visitorStatus, type EcoLevel, type EcoTree, type EcoView, type VisitorRobot, type VisitorState } from '../visitor/visitor'
 
 // ---- 서버 GET /api/v1/display/content (dashboard/server/display.py) ----
 export interface DisplayEvent { date: string | null; start: string; end: string | null; title: string; place: string | null }
@@ -226,7 +226,7 @@ export function passingText(robot: VisitorRobot | null) {
 /** 소리 파일이 없을 때 브라우저 음성으로 읽을 문장 (LIMBO를 영어 철자로 읽지 않게 한글로) */
 export const PASSING_SPEECH = '림보가 지나갑니다. 길을 조금 비켜 주세요.'
 
-// ---- 장면 ⑤ 환경 피드백: 나무 3상태 ----
+// ---- 장면 ⑤ 환경 피드백: 문구 3상태, 그림 5단계 ----
 /** 확인 방법별로 화면에 밝히는 말. 사람이 검수한 것처럼 쓰지 않는다 (PRD v0.3.2: AI 확인은 「AI 확인」) */
 const METHOD_LABEL: Record<string, string> = {
   ai_bin_inspection: 'AI 확인', human_audit: '직접 확인', sensor_verified: '센서 확인', verified_route_log: '기록 확인',
@@ -241,8 +241,13 @@ export const ECO_TEXT: EcoWords = {
   negative_hint: '재활용할 수 있는 것은 재활용 칸, 나머지는 일반 칸에 넣어 주세요',
 }
 
+/** 나무 그림 (signage/assets/images/Tree - 0P·25P·50P·75P·100P). 0은 판정 전에만, 판정이 나면 최소 25 */
+export type EcoPicture = 0 | 25 | 50 | 75 | 100
+const PICTURE: Record<EcoLevel, EcoPicture> = { 1: 25, 2: 50, 3: 75, 4: 100 }
+
 export interface EcoText {
-  tree: EcoTree
+  tree: EcoTree            // 문구 상태
+  picture: EcoPicture      // 그림
   kicker: string           // 제목 위 작은 줄
   title: string            // 크게
   detail: string | null    // 작게: "수거함을 비운 뒤 · AI 확인 20건 중 18건 바르게" (판정이 됐을 때만)
@@ -250,28 +255,33 @@ export interface EcoText {
 }
 
 /**
- * 나무 그림과 문구. 판정은 서버가 하고 화면은 state만 본다(성공률을 다시 계산하지 않음).
- * 판정이 없거나(서버와 끊김·예전 서버·이상한 값) initial이면 숫자 없이 초기 나무.
+ * 나무 그림과 문구. 판정은 서버가 하고 화면은 state(문구)와 level(그림)만 본다(성공률을 다시 계산하지 않음).
+ * 판정이 없거나(서버와 끊김·예전 서버·이상한 값) initial이면 숫자 없이 0단계(빈 나무).
  * 문구는 display.json의 eco.text(words), 빠진 것은 ECO_TEXT. 숫자 줄(detail)은 판정값으로 만든다
  */
 export function ecoText(eco: EcoView | null | undefined, words?: Partial<EcoWords>): EcoText {
   const w = { ...ECO_TEXT, ...words }
   if (!eco || eco.state === 'initial' || eco.total == null || eco.correct == null) {
-    return { tree: 'initial', kicker: w.kicker, title: w.initial, detail: null, hint: null }
+    return { tree: 'initial', picture: 0, kicker: w.kicker, title: w.initial, detail: null, hint: null }
   }
   const how = METHOD_LABEL[eco.method ?? ''] ?? '확인'
   const detail = `수거함을 비운 뒤 · ${how} ${eco.total}건 중 ${eco.correct}건 바르게`
-  if (eco.state === 'positive') return { tree: 'positive', kicker: w.kicker, title: w.positive, detail, hint: null }
-  return { tree: 'negative', kicker: w.kicker, title: w.negative, detail, hint: w.negative_hint }
+  // 단계가 빠졌으면(검사를 거치지 않은 값) 상태에서 보수적으로: 긍정 75, 부정 50
+  const picture = eco.level ? PICTURE[eco.level] : eco.state === 'positive' ? 75 : 50
+  if (eco.state === 'positive') return { tree: 'positive', picture, kicker: w.kicker, title: w.positive, detail, hint: null }
+  return { tree: 'negative', picture, kicker: w.kicker, title: w.negative, detail, hint: w.negative_hint }
 }
 
-/** 데모 나무: 바퀴마다 초기 → 긍정 → 부정 */
+/** 데모 나무: 바퀴마다 0 → 25 → 50 → 75 → 100 단계 (경계 60·80·90 %의 기본값 기준 예시) */
+const DEMO_ECO: EcoView[] = [
+  { state: 'initial' },
+  { state: 'negative', level: 1, rate_percent: 55, correct: 11, total: 20, method: 'ai_bin_inspection' },
+  { state: 'negative', level: 2, rate_percent: 70, correct: 14, total: 20, method: 'ai_bin_inspection' },
+  { state: 'positive', level: 3, rate_percent: 85, correct: 17, total: 20, method: 'ai_bin_inspection' },
+  { state: 'positive', level: 4, rate_percent: 95, correct: 19, total: 20, method: 'ai_bin_inspection' },
+]
 export function demoEco(round: number): EcoView {
-  const tree = (['initial', 'positive', 'negative'] as const)[round % 3]
-  if (tree === 'initial') return { state: 'initial' }
-  return tree === 'positive'
-    ? { state: 'positive', rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' }
-    : { state: 'negative', rate_percent: 65, correct: 13, total: 20, method: 'ai_bin_inspection' }
+  return DEMO_ECO[round % DEMO_ECO.length]
 }
 
 // ---- 데모 (/display?demo): 서버 없이 ----
@@ -298,7 +308,7 @@ export function demoDisplayContent(now = new Date()): DisplayContent {
     ],
     slides: [slide(1, '#dcfce7'), slide(2, '#fef3c7')],
     sound: null,                                                   // 서버에 소리 파일이 있으면 useDisplayData가 채운다 (없으면 브라우저 한국어 음성)
-    eco: { enabled: true },                                        // 나무는 바퀴마다 초기 → 긍정 → 부정 (demoEco)
+    eco: { enabled: true },                                        // 나무는 바퀴마다 0 → 25 → 50 → 75 → 100 단계 (demoEco)
     timing: { ...DEFAULT_TIMING, location_s: 12, slides_s: 8, eco_s: 8, passing_s: 5, passing_cooldown_s: 20 },   // 데모는 짧게 돌아 금방 볼 수 있게
   }
 }

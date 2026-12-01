@@ -281,7 +281,11 @@ class Settings(StrictModel):
     # 로봇 토큰과 다른 토큰을 쓴다: 환경 변수 ECO_TOKEN이 우선, 없으면 이 파일. 둘 다 없으면 성공률을 받지 않는다
     # (allow_no_robot_token이면 토큰 없이 받음, 로컬 개발용)
     eco_token_file: str | None = None
-    eco_positive_percent: Annotated[float, Field(gt=0, le=100)] = 80   # 이 % 이상이면 긍정 나무
+    # 나무 그림 단계(판정이 났을 때): eco_tree_low_percent 미만 1단계(Tree - 25P), 그 이상 2단계(50P),
+    # eco_positive_percent 이상 3단계(75P)·긍정 문구, eco_tree_high_percent 이상 4단계(100P). 낮은 것 < 긍정 < 높은 것
+    eco_tree_low_percent: Annotated[float, Field(gt=0, le=100)] = 60
+    eco_positive_percent: Annotated[float, Field(gt=0, le=100)] = 80   # 이 % 이상이면 긍정 문구 (그림 3단계부터)
+    eco_tree_high_percent: Annotated[float, Field(gt=0, le=100)] = 90
     eco_min_samples: Annotated[int, Field(gt=0)] = 20                  # 확인한 건수가 이보다 적으면 초기 나무
     eco_max_age_s: Annotated[float, Field(gt=0)] = 600                 # 서버가 마지막으로 받은 뒤 이만큼 지나면 초기 나무
     eco_clock_skew_warn_s: Annotated[float, Field(gt=0)] = 600         # Pi 시계가 이만큼 어긋나면 로그 경고 (판정은 그대로)
@@ -290,4 +294,6 @@ class Settings(StrictModel):
     def ordered(self):
         if self.bridge_disconnect_s <= self.bridge_delay_s:
             raise ValueError("disconnect threshold must exceed delay threshold")
+        if not self.eco_tree_low_percent < self.eco_positive_percent < self.eco_tree_high_percent:
+            raise ValueError("eco percents must be in order: eco_tree_low_percent < eco_positive_percent < eco_tree_high_percent")
         return self

@@ -272,6 +272,7 @@ test('eco tree in the demo: initial first, with the small QR in the same corner'
   await expect(screen(page)).toHaveAttribute('data-scene', 'eco', { timeout: 45000 })
   const eco = page.getByTestId('display-eco')
   await expect(eco).toHaveAttribute('data-tree', 'initial')
+  await expect(eco).toHaveAttribute('data-picture', '0')                            // 판정 전에는 빈 나무 (Tree - 0P)
   await expect(page.getByTestId('display-eco-title')).toHaveText('분리수거 결과를 모으는 중이에요')
   await expect(page.getByTestId('display-eco-detail')).toHaveCount(0)               // 판정 전에는 숫자 없음
   await expect(eco.locator('img.display-eco-tree')).toHaveJSProperty('complete', true)
@@ -284,7 +285,7 @@ test('eco tree in the demo: initial first, with the small QR in the same corner'
   await page.screenshot({ path: '../artifacts/display-demo-eco-initial.png' })
 })
 
-test('eco tree from the server: positive, negative, and initial again when the server is lost', async ({ page, request }) => {
+test('eco tree from the server: five pictures by rate, softer words when negative, and initial again when the server is lost', async ({ page, request }) => {
   await page.route('**/api/v1/display/content', route => route.fulfill({ json: {
     revision: 'e2e-eco', message: null, schedule: [], slides: [], eco: { enabled: true },
     timing: { location_s: 1, slides_s: 2, eco_s: 60, count_s: 10, trash_alert_s: 10, passing_s: 8, passing_cooldown_s: 60 } } }))
@@ -296,19 +297,33 @@ test('eco tree from the server: positive, negative, and initial again when the s
     expect((await request.post('/api/v1/eco', { data: { ...ecoBody(18), extra: 1 } })).status()).toBe(422)
     const accepted = await request.post('/api/v1/eco', { data: ecoBody(18) })
     expect(accepted.ok()).toBe(true)
-    expect((await accepted.json()).eco).toEqual({ state: 'positive', rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' })
+    expect((await accepted.json()).eco).toEqual({ state: 'positive', level: 4, rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' })
     await page.setViewportSize({ width: 1920, height: 1080 })
     await page.goto('/display')
     await expect(screen(page)).toHaveAttribute('data-scene', 'eco', { timeout: 6000 })
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-tree', 'positive')
+    await expect(page.getByTestId('display-eco')).toHaveAttribute('data-picture', '100')   // 90 % 이상
     await expect(page.getByTestId('display-eco-title')).toHaveText('분리수거를 잘하고 있어요!')
     await expect(page.getByTestId('display-eco-detail')).toHaveText('수거함을 비운 뒤 · AI 확인 20건 중 18건 바르게')
     await expect(page.getByTestId('display-eco-hint')).toHaveCount(0)
     await page.waitForTimeout(800)
-    await page.screenshot({ path: '../artifacts/display-eco-positive.png' })
-    // 성공률이 떨어지면 (장면은 그대로, 다음 상태를 받을 때) 부정 나무와 부드러운 문구
+    await page.screenshot({ path: '../artifacts/display-eco-100.png' })
+    // 경계 60·80·90 %: 그림은 단계마다, 문구는 80 %를 경계로 둘뿐 (장면은 그대로, 다음 상태를 받을 때 바뀜)
+    for (const [correct, picture, tree] of [[16, '75', 'positive'], [12, '50', 'negative'], [11, '25', 'negative']] as const) {
+      expect((await request.post('/api/v1/eco', { data: ecoBody(correct) })).ok()).toBe(true)
+      await expect(page.getByTestId('display-eco')).toHaveAttribute('data-picture', picture, { timeout: 6000 })
+      await expect(page.getByTestId('display-eco')).toHaveAttribute('data-tree', tree)
+      const img = page.locator('img.display-eco-tree')
+      await expect(img).toHaveJSProperty('complete', true)
+      expect(await img.evaluate(i => (i as HTMLImageElement).naturalWidth), picture).toBe(900)
+      await page.waitForTimeout(500)
+      await page.screenshot({ path: `../artifacts/display-eco-${picture}.png` })
+    }
+    // 부정(80 % 미만)이면 부드러운 문구와 다음에 할 일
     expect((await request.post('/api/v1/eco', { data: ecoBody(13) })).ok()).toBe(true)
-    await expect(page.getByTestId('display-eco')).toHaveAttribute('data-tree', 'negative', { timeout: 6000 })
+    await expect(page.getByTestId('display-eco-detail')).toHaveText(/13건/, { timeout: 6000 })
+    await expect(page.getByTestId('display-eco')).toHaveAttribute('data-tree', 'negative')
+    await expect(page.getByTestId('display-eco')).toHaveAttribute('data-picture', '50')   // 65 %
     await expect(page.getByTestId('display-eco-title')).toHaveText('분리수거가 잘 안 되고 있어요')
     await expect(page.getByTestId('display-eco-detail')).toHaveText('수거함을 비운 뒤 · AI 확인 20건 중 13건 바르게')
     await expect(page.getByTestId('display-eco-hint')).toHaveText('재활용할 수 있는 것은 재활용 칸, 나머지는 일반 칸에 넣어 주세요')
@@ -323,6 +338,7 @@ test('eco tree from the server: positive, negative, and initial again when the s
     // 서버에서 받지 못하면 판정이 오래됐으므로 숫자 없이 초기 나무
     await page.route('**/api/v1/visitor/state', route => route.abort())
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-tree', 'initial', { timeout: 8000 })
+    await expect(page.getByTestId('display-eco')).toHaveAttribute('data-picture', '0')
     await expect(page.getByTestId('display-eco-detail')).toHaveCount(0)
   } finally {
     clearInterval(bridge)

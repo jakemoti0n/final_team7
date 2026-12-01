@@ -112,16 +112,33 @@ def eco(correct, total, method="human_audit", observed=NOW, window_hours=24, **e
 
 def test_eco_positive_18_of_20():  # 시나리오 8
     r = resolve_eco(eco(18, 20), NOW, POLICY, TZ)
-    assert r.state == "positive" and r.evaluated and r.rate_percent == 90
+    assert r.state == "positive" and r.evaluated and r.rate_percent == 90 and r.level == 4
 
 
 def test_eco_negative_14_of_20():  # 시나리오 9
     r = resolve_eco(eco(14, 20), NOW, POLICY, TZ)
-    assert r.state == "negative" and r.rate_percent == 70
+    assert r.state == "negative" and r.rate_percent == 70 and r.level == 2
 
 
 def test_eco_threshold_boundary_is_positive():
     assert resolve_eco(eco(16, 20), NOW, POLICY, TZ).state == "positive"  # 정확히 80%
+
+
+@pytest.mark.parametrize("correct,level,state", [
+    (0, 1, "negative"), (599, 1, "negative"),       # 60 % 미만 → 25P
+    (600, 2, "negative"), (799, 2, "negative"),     # 60 ~ 79.9 % → 50P
+    (800, 3, "positive"), (899, 3, "positive"),     # 80 ~ 89.9 % → 75P (긍정 문구는 여기부터)
+    (900, 4, "positive"), (1000, 4, "positive"),    # 90 % 이상 → 100P
+])
+def test_eco_tree_levels(correct, level, state):  # 웹 디스플레이(dashboard/server/eco.py)와 같은 경계
+    r = resolve_eco(eco(correct, 1000), NOW, POLICY, TZ)
+    assert (r.level, r.state) == (level, state)
+
+
+@pytest.mark.parametrize("low,positive,high", [(80, 80, 90), (60, 95, 90), (60, 80, 101)])
+def test_eco_tree_percents_must_be_in_order(low, positive, high):
+    with pytest.raises(ValueError):
+        EcoPolicy(tree_low_percent=low, positive_threshold_percent=positive, tree_high_percent=high)
 
 
 def test_eco_insufficient_samples_initial_pending():  # 시나리오 10
@@ -150,7 +167,7 @@ def test_eco_prediction_only_not_evaluated():  # 시나리오 11
 ])
 def test_eco_not_evaluated_cases(metrics, reason):
     r = resolve_eco(metrics, NOW, POLICY, TZ)
-    assert r.state == "initial" and not r.evaluated and reason in r.reason
+    assert r.state == "initial" and not r.evaluated and reason in r.reason and r.level == 0
 
 
 def test_eco_mock_cycles_scenarios():
@@ -212,3 +229,14 @@ def test_shipped_data_files_show_unavailable_and_initial(project):
 
 
 ROOT_UNUSED = None  # mock/거부 경로는 루트를 쓰지 않는다
+
+
+@pytest.mark.parametrize("change", [{"tree_low_percent": 85}, {"tree_high_percent": 75}, {"tree_high_percent": "높게"}])
+def test_app_yaml_tree_percents_checked_at_start(change):
+    import copy
+    from app.config import APP_DEFAULTS, ConfigError, validate_app_config
+    cfg = copy.deepcopy(APP_DEFAULTS)
+    validate_app_config(cfg)                 # 기본값(60·80·90)은 통과
+    cfg["eco_feedback"].update(change)
+    with pytest.raises(ConfigError, match="tree_"):
+        validate_app_config(cfg)

@@ -90,13 +90,13 @@ def test_eco_bundle_swap_and_damaged_image(qapp, project):  # 시나리오 12, 1
     write_eco(project, 18, 20, ctx.clock)
     ctx.data.poll_eco()
     v = eco.build_view(ctx.clock.now())
-    assert v["state"] == "positive" and v["pending"] == "" and v["text"].startswith("분리수거가 잘 되고")
+    assert v["state"] == "positive" and v["tree"] == "100p" and v["pending"] == "" and v["text"].startswith("분리수거가 잘 되고")
     old_key = v["image"].cacheKey()
 
     # 문구와 그림을 같이 교체 → 새 묶음
-    txt, png = project / "content/text/eco_positive.txt", project / "assets/images/tree_positive.png"
+    txt, png = project / "content/text/eco_positive.txt", project / "assets/images/tree_100p.png"
     txt.write_text("고마워요!\n", encoding="utf-8")
-    shutil.copy(project / "assets/images/tree_initial.png", png)
+    shutil.copy(project / "assets/images/tree_0p.png", png)
     bump(txt), bump(png)
     ctx.content.refresh()
     v = eco.build_view(ctx.clock.now())
@@ -119,6 +119,24 @@ def test_eco_missing_files_fall_back_to_default_bundle(qapp, project):
     ctx.data.poll_eco()
     v = screens["eco_feedback"].build_view(ctx.clock.now())
     assert v["state"] == "negative" and v["text"].startswith("분리수거가 잘 안되고") and v["image"] is None
+
+
+def test_eco_five_trees_share_three_texts(qapp, project):
+    """판정 전 0p, 그 뒤 25p·50p(부정 문구)·75p·100p(긍정 문구). 그림은 단계마다 다른 파일"""
+    ctx, screens = make_ctx(project)
+    eco = screens["eco_feedback"]
+    seen = {}
+    for correct, total, tree, state in [(9, 10, "0p", "initial"), (11, 20, "25p", "negative"), (14, 20, "50p", "negative"),
+                                        (17, 20, "75p", "positive"), (19, 20, "100p", "positive")]:
+        write_eco(project, correct, total, ctx.clock)
+        ctx.data.poll_eco()
+        v = eco.build_view(ctx.clock.now())
+        assert (v["tree"], v["state"]) == (tree, state)
+        assert v["image"] is not None and v["image"].width() == 1024
+        seen[tree] = (v["text"], v["image"].cacheKey())
+    assert len({key for _, key in seen.values()}) == 5                       # 그림 5장
+    assert seen["25p"][0] == seen["50p"][0] and seen["75p"][0] == seen["100p"][0]   # 문구 3가지
+    assert len({text for text, _ in seen.values()}) == 3
 
 
 def test_schedule_empty_text(qapp, project):  # 시나리오 3

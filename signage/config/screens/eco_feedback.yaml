@@ -1,4 +1,4 @@
-# 화면 C — 환경 피드백 나무 (PPT 6~8페이지)
+# 화면 C — 환경 피드백 나무 5단계 (PPT 6~8페이지)
 # 좌표는 1920×1080 설계 기준 [x, y, 너비, 높이] (px). rect_rel은 상자 안의 비율 [x, y, w, h].
 # 색은 app.yaml theme 이름(text, accent, muted ...) 또는 "#RRGGBB".
 # font: size(px), weight(normal|medium|bold), min_size(넘치면 여기까지 줄임), family(생략 시 theme),
@@ -20,10 +20,13 @@ pending:
 image:
   rect: [944, 100, 880, 880]
   corner_radius: 36
-states:
-  initial: {text: content/text/eco_initial.txt, image: assets/images/tree_initial.png}
-  positive: {text: content/text/eco_positive.txt, image: assets/images/tree_positive.png}
-  negative: {text: content/text/eco_negative.txt, image: assets/images/tree_negative.png}
+# 나무 단계별 [문구, 그림] 묶음. 단계 경계는 app.yaml eco_feedback (판정 전 0p, <60% 25p, <80% 50p, <90% 75p, 그 이상 100p)
+trees:
+  0p:   {text: content/text/eco_initial.txt,  image: assets/images/tree_0p.png}
+  25p:  {text: content/text/eco_negative.txt, image: assets/images/tree_25p.png}
+  50p:  {text: content/text/eco_negative.txt, image: assets/images/tree_50p.png}
+  75p:  {text: content/text/eco_positive.txt, image: assets/images/tree_75p.png}
+  100p: {text: content/text/eco_positive.txt, image: assets/images/tree_100p.png}
 mock_badge:
   text: MOCK
   rect_rel: [0.74, 0.03, 0.23, 0.07]

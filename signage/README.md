@@ -61,14 +61,16 @@ systemctl --user start display-kiosk
 
 1. **시간·일정** (`clock_schedule`): 날짜, 시각, Excel에 등록한 행사 1건
 2. **수거함 적재 현황** (`bin_status`): 일반/재활용 적재율(%)과 채움 막대
-3. **환경 피드백** (`eco_feedback`): 검증된 분리수거 성공률에 따라 나무 3상태(초기/긍정/부정)
+3. **환경 피드백** (`eco_feedback`): 검증된 분리수거 성공률에 따라 나무 그림 5단계(0P·25P·50P·75P·100P), 문구 3상태(초기/긍정/부정)
 
 근거 문서: [docs/PRD_로봇_하단_디스플레이_v0.2.md](docs/PRD_로봇_하단_디스플레이_v0.2.md), 디자인 `docs/하단 디스플레이 디자인 제안.pptx` 3~8페이지, Excel 템플릿 `docs/Automaton_행사일정_Excel_템플릿.xlsx`.
 
 화면 앱은 **읽기 전용**이다. 주행·분류·센서를 건드리지 않으며, 이 앱이 죽거나 멈춰도 로봇 쪽에는 영향이 없다.
 
 > **현재 상태 (2026-11-05)**: PC(Ubuntu 24.04, Python 3.12)에서 세 화면·Excel 일정·Mock/JSON 데이터·자동 재로딩을 확인했다(테스트 75개 통과).
-> **Raspberry Pi 실기, 부팅 자동 실행, 2시간 연속 순환은 아직 확인하지 않았다.** 적재율 센서와 성공률 검증 데이터는 아직 공급자가 없어서, 운영 모드에서는 `정보 없음` / 초기 나무로 나온다(의도된 동작).
+> 2026-12-01 나무 그림 5단계를 넣은 뒤 테스트 90개 통과.
+> 이 앱은 로봇의 **Jetson Orin Nano**(Ubuntu 24.04, GNOME, arm64)에서 돌리는 것이다(예전 문서의 Raspberry Pi는 잘못 적은 것. 성공률을 보내는 Raspberry Pi와는 다른 장치).
+> **Jetson 실기, 부팅 자동 실행, 2시간 연속 순환은 아직 확인하지 않았다.** 적재율 센서와 성공률 검증 데이터는 아직 공급자가 없어서, 운영 모드에서는 `정보 없음` / 초기 나무로 나온다(의도된 동작).
 
 ---
 
@@ -86,7 +88,8 @@ venvs/signage/bin/pip install -r signage/requirements-dev.txt      # 테스트�
 
 - 실행 시 `Could not load the Qt platform plugin "xcb"` / `xcb-cursor0 or libxcb-cursor0 is needed`가 나오면 위의 `libxcb-cursor0`이 빠진 것이다. 다른 라이브러리가 빠졌는지는 `ldd venvs/signage/lib/python3*/site-packages/PySide6/Qt/plugins/platforms/libqxcb.so | grep "not found"`로 확인한다.
 - 한글 글꼴: 기본으로 시스템의 `Noto Sans CJK KR`을 찾는다. 없으면 `sudo apt install fonts-noto-cjk`, 또는 원하는 글꼴을 [assets/fonts/](assets/fonts/)에 넣는다.
-- **Raspberry Pi**: 64비트 Raspberry Pi OS 기준. `PySide6-Essentials` aarch64 휠이 pip로 받아지는지는 실기에서 확인해야 한다. 안 되면 배포판 패키지(`python3-pyside6.*`, `python3-openpyxl`, `python3-yaml` — OS 버전에 따라 PySide6 패키지가 없을 수 있음)를 apt로 설치하고 `python3 -m venv --system-site-packages venvs/signage`로 만든다(이 경로도 미검증).
+- **Jetson Orin Nano** (Ubuntu 24.04 arm64, Python 3.12): 위 명령 그대로 설치한다. PyPI에 `PySide6-Essentials`·`shiboken6` 6.12.0의 `manylinux_2_39_aarch64` 휠이 있어서(2026-12-01 확인) 컴파일 없이 받아진다. 이 휠은 glibc 2.39 이상이 필요하므로 **Ubuntu 22.04(JetPack 6, glibc 2.35)에서는 받아지지 않는다**. 그때는 PySide6를 그 OS에 맞는 옛 버전으로 내리거나(시험하지 않음), `/display` 키오스크(0절)를 쓴다. `python3-venv`가 없으면 `sudo apt install python3-venv`. Jetson 실기 설치는 아직 확인하지 않았다.
+- 0절의 `/display` 키오스크와 같은 화면을 쓰므로 **둘 중 하나만 켠다**.
 
 ## 2. 실행
 
@@ -138,7 +141,7 @@ cd ~/limbo/signage
 | 바꿀 것 | 파일 |
 |---|---|
 | 문구 | [content/text/](content/text/)`*.txt` (UTF-8, 줄바꿈 그대로 표시) |
-| 나무 그림 | [assets/images/](assets/images/)`tree_initial.png`, `tree_positive.png`, `tree_negative.png` (PNG/WebP) |
+| 나무 그림 | [assets/images/](assets/images/)`tree_0p.png`, `tree_25p.png`, `tree_50p.png`, `tree_75p.png`, `tree_100p.png` (PNG/WebP) |
 | 글꼴 | [assets/fonts/](assets/fonts/) + `config/app.yaml`의 `theme.font_families` (재시작 필요) |
 | 위치·크기·색·날짜 형식 | [config/screens/](config/screens/)`*.yaml` (1920×1080 기준 px) |
 | 화면 순서·시간, 테마 색 | [config/app.yaml](config/app.yaml) `rotation`, `theme` |
@@ -154,9 +157,9 @@ cd ~/limbo/signage
 | `eco_initial.txt` / `eco_positive.txt` / `eco_negative.txt` | PPT 6~8페이지 문구 |
 | `eco_pending.txt` | 평가 준비 중 |
 
-나무 문구와 그림은 **상태별 묶음**으로 바뀐다. 예를 들어 `eco_positive.txt`와 `tree_positive.png`를 둘 다 정상으로 읽었을 때만 새 묶음으로 바꾼다. 한쪽이 깨졌으면 둘 다 이전 것을 유지한다.
+나무 문구와 그림은 **단계별 묶음**으로 바뀐다(`config/screens/eco_feedback.yaml`의 `trees`). 문구는 세 가지라 같은 상태의 단계끼리 같은 파일을 쓴다: 0p는 `eco_initial.txt`, 25p·50p는 `eco_negative.txt`, 75p·100p는 `eco_positive.txt`. 예를 들어 `eco_positive.txt`와 `tree_100p.png`를 둘 다 정상으로 읽었을 때만 100p 묶음을 바꾼다. 한쪽이 깨졌으면 둘 다 이전 것을 유지한다.
 
-> 나무 그림 3장은 같은 폴더의 원본 `Pixel Art Tree - Initial/Positive/Negative.png`를 1024 px 정사각형으로 맞춘 것이다(화면 칸이 정사각형이고 비율을 지켜 그리므로). Negative 원본만 3:2라 양쪽 글자 팻말을 빼고 나무가 보이게 (440, 10)에서 1135 px 정사각형으로 잘랐다. 웹 디스플레이(`dashboard/ui/src/assets/display/tree-*.webp`)도 같은 원본·같은 자리로 만든다. 실제 전시 전에 사용 권리를 확인하고, 문제가 있으면 같은 이름의 파일로 바꾼다(PRD 10절).
+> 나무 그림 5장은 같은 폴더의 원본 `Tree - 0P.png` … `Tree - 100P.png`(50P만 `.jpg`)를 1024 px PNG로 줄인 것이다. 원본이 모두 정사각형이라 자르지 않았다. 웹 디스플레이(`dashboard/ui/src/assets/display/tree-*.webp`)도 같은 원본으로 만든다. 실제 전시 전에 사용 권리를 확인하고, 문제가 있으면 같은 이름의 파일로 바꾼다(PRD 10절).
 
 ## 4. 행사 일정 (Excel)
 
@@ -224,7 +227,19 @@ cd ~/limbo/signage
 | `observed_at`이 600초 이내, `window_start`~`window_end`가 있고 24시간 이하 | initial + 평가 준비 중 |
 | 두 건수가 0 이상 정수, `correct ≤ total`, `total > 0` | initial + 평가 준비 중 |
 | `total ≥ 20` (`min_verified_samples`) | initial + 평가 준비 중 |
-| 성공률 ≥ 80% (`positive_threshold_percent`, **테스트용 초기값**) | 미만이면 negative |
+| 성공률 ≥ 80% (`positive_threshold_percent`) | 미만이면 negative 문구 |
+
+판정이 나면 그림 단계를 정한다(웹 디스플레이 서버와 같은 경계, `app.yaml`의 `eco_feedback`에서 바꿈. `tree_low_percent < positive_threshold_percent < tree_high_percent`가 아니면 시작하지 않음):
+
+| 성공률 | 그림 | 문구 |
+|---|---|---|
+| 판정 전(위 조건 중 하나라도 어긋남) | `tree_0p.png` | initial + 평가 준비 중 |
+| 60% 미만 (`tree_low_percent`) | `tree_25p.png` | negative |
+| 60~79% | `tree_50p.png` | negative |
+| 80~89% | `tree_75p.png` | positive |
+| 90% 이상 (`tree_high_percent`) | `tree_100p.png` | positive |
+
+판정이 나면 성적이 낮아도 25p부터 보인다. 빈 나무(0p)는 「아직 모름」에만 쓴다.
 
 AI 모델의 분류 **예측**만으로는 건수를 채우지 않는다. 실제로 올바른 수거함에 들어갔는지 검증된 건만 센다(PRD 5.4). 적재율로 성공률을 추정하지도 않는다.
 
@@ -254,19 +269,26 @@ AI 모델의 분류 **예측**만으로는 건수를 채우지 않는다. 실제
 | mock 공급원 | 거부 → `정보 없음` | 허용 |
 | 표시 | 실제 값만 | 오른쪽 아래 `DEMO`, mock 값 위에 `MOCK` |
 
-시연에서는 `./run.sh --mock`으로 적재율 60%/10%, 나무 3상태(90% → 70% → 표본 부족)를 36초마다 번갈아 보여 준다. 수치는 `app.yaml`의 `mock_data`에서 바꾼다.
+시연에서는 `./run.sh --mock`으로 적재율 60%/10%, 나무 5단계(표본 부족 → 55% → 70% → 85% → 95%)를 36초마다 번갈아 보여 준다. 수치는 `app.yaml`의 `mock_data`에서 바꾼다.
 
-## 7. 부팅 시 자동 실행 (미검증)
+## 7. 부팅 시 자동 실행 (Jetson, 미검증)
+
+Jetson에서 로봇을 쓰는 사용자로 한다. 0절의 `/display` 키오스크를 켜 두었다면 먼저 끈다(같은 화면을 쓴다).
 
 ```bash
+systemctl --user disable --now display-kiosk.service 2>/dev/null || true   # /display 키오스크를 켜 뒀다면 끈다
+~/limbo/signage/deploy/setup-screen.sh                                      # 화면이 꺼지거나 잠기지 않게 (GNOME, 한 번)
 mkdir -p ~/.config/systemd/user
-cp ~/limbo/signage/deploy/signage.service ~/.config/systemd/user/   # ExecStart 경로 확인
+ln -sf ~/limbo/signage/deploy/signage.service ~/.config/systemd/user/      # 저장소가 ~/limbo가 아니면 ExecStart 경로를 고친다
 systemctl --user daemon-reload
 systemctl --user enable --now signage.service
 journalctl --user -u signage -f      # 로그
 ```
 
-Raspberry Pi OS에서 데스크톱 자동 로그인이 켜져 있어야 한다. 화면이 안 뜨면 유닛의 `QT_QPA_PLATFORM`을 `xcb`로 바꿔 본다. 앱이 죽으면 3초 뒤 다시 뜬다.
+- 부팅하면 바로 뜨게 하려면 **자동 로그인**을 켠다: 설정 → 시스템 → 사용자 → 자동 로그인(관리자 암호 필요). 로그인 화면에서 멈추면 앱이 뜨지 않는다
+- 유닛은 Qt를 X11(`xcb`) 먼저, 안 되면 Wayland로 띄운다(`QT_QPA_PLATFORM=xcb;wayland`). 화면이 안 뜨면 `echo $XDG_SESSION_TYPE`으로 세션 종류를 보고 유닛에서 하나만 남겨 시험한다. `xcb` 오류면 1절의 `libxcb-cursor0`부터 본다
+- 앱이 죽으면 3초 뒤 다시 뜬다. 잠깐 끄기 `systemctl --user stop signage`, 다시 `start`
+- 코드나 `config/app.yaml`을 바꾸면(`git pull` 포함) `systemctl --user restart signage`. 문구·그림·화면 YAML은 다시 켜지 않아도 몇 초 안에 반영된다
 
 ## 8. 테스트
 
@@ -287,7 +309,7 @@ signage/
 │   ├── data_manager.py        # 공급원 폴링 스레드, 마지막 정상값, 상태 전환 로그
 │   ├── schedule.py            # Excel 행 해석·검증, 표시 일정 선택 (Qt 무관)
 │   ├── bin_resolver.py        # 적재율 검증 (Qt 무관)
-│   ├── eco_state_resolver.py  # 성공률 → initial/positive/negative (Qt 무관)
+│   ├── eco_state_resolver.py  # 성공률 → 문구 initial/positive/negative + 그림 단계 0~4 (Qt 무관)
 │   ├── content_loader.py      # TXT·이미지·글꼴 로드와 자동 재로딩
 │   ├── util.py                # 시각 해석·표기, 원자적 JSON 쓰기
 │   ├── adapters/              # excel, json, http, mock 공급원

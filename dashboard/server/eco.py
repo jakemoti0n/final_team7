@@ -1,4 +1,4 @@
-"""분리수거 성공률 (로봇 하단 디스플레이 장면 ⑤ 나무 3상태). 근거: signage/docs/PRD_로봇_하단_디스플레이_v0.3.md 「분리수거 성공률 계약」
+"""분리수거 성공률 (로봇 하단 디스플레이 장면 ⑤ 나무: 문구 3상태, 그림 5단계). 근거: signage/docs/PRD_로봇_하단_디스플레이_v0.3.md 「분리수거 성공률 계약」
 
 Raspberry Pi(로봇 ROS 2 네트워크 밖)가 POST /api/v1/eco로 묶음을 보내고, 서버가 판정해 visitor/state의 eco로 판정만 내보낸다.
 
@@ -15,6 +15,10 @@ Raspberry Pi(로봇 ROS 2 네트워크 밖)가 POST /api/v1/eco로 묶음을 보
 }
 
 형식이 틀리면 거부하고 마지막 정상 값을 그대로 둔다. 형식은 맞지만 조건을 못 넘으면(품질·방법·표본 부족) initial.
+판정이 나면 state(문구: positive/negative)와 level(그림 1~4단계, 장식·선물이 늘어남)을 같이 낸다.
+경계는 설정 eco_tree_low_percent(60) · eco_positive_percent(80) · eco_tree_high_percent(90):
+  initial = 판정 전(그림 0단계, Tree - 0P), level 1 < 60 % ≤ level 2 < 80 % ≤ level 3 < 90 % ≤ level 4
+  level 1·2는 negative 문구, 3·4는 positive 문구. 판정이 나면 성적이 낮아도 최소 1단계(빈 나무는 「아직 모름」에만)
 오래됨은 Pi의 observed_at이 아니라 서버가 받은 시각으로 판단한다(Pi는 시간 동기화가 보장되지 않음).
 """
 from datetime import datetime
@@ -86,13 +90,15 @@ def validate(payload):
                 quality=_text(payload["quality"], "quality"), correct=correct, total=total)
 
 
-def judge(record, positive_percent, min_samples):
-    """판정만 (화면에 보여도 되는 것). initial이면 숫자를 내지 않는다(모르는 값을 0 %로 보이지 않게)"""
+def judge(record, positive_percent, min_samples, low_percent=60, high_percent=90):
+    """판정만 (화면에 보여도 되는 것). initial이면 숫자를 내지 않는다(모르는 값을 0 %로 보이지 않게).
+    경계는 모두 「이상」이고 버림 전 값으로 비교한다(79.9 %는 80 % 미만 → level 2, 화면 숫자는 79)"""
     if (record is None or record["quality"] != "ok" or record["method"] not in METHODS
             or record["total"] is None or record["total"] < min_samples):
         return dict(state="initial")
     rate = 100 * record["correct"] / record["total"]
-    return dict(state="positive" if rate >= positive_percent else "negative",
+    level = 1 + sum(rate >= line for line in (low_percent, positive_percent, high_percent))
+    return dict(state="positive" if rate >= positive_percent else "negative", level=level,
                 rate_percent=int(rate), correct=record["correct"], total=record["total"], method=record["method"])
 
 
@@ -116,7 +122,7 @@ class EcoState:
         s = self.settings
         if self._received is None or self.monotonic() - self._received > s.eco_max_age_s:
             return dict(state="initial")
-        return judge(self._record, s.eco_positive_percent, s.eco_min_samples)
+        return judge(self._record, s.eco_positive_percent, s.eco_min_samples, s.eco_tree_low_percent, s.eco_tree_high_percent)
 
     def _check_clock(self, observed):
         try:

@@ -64,6 +64,8 @@ APP_DEFAULTS: dict[str, Any] = {
         "evaluation_window_hours": 24,
         "min_verified_samples": 20,
         "positive_threshold_percent": 80,
+        "tree_low_percent": 60,
+        "tree_high_percent": 90,
         "default_state": "initial",
     },
     "mock_data": {
@@ -136,6 +138,12 @@ def validate_app_config(cfg: dict) -> None:
     if eco.get("default_state") != "initial":
         # PRD: 평가 근거가 없을 때는 initial만 허용
         raise ConfigError("eco_feedback.default_state는 initial만 허용됩니다")
+    try:
+        lines = [float(eco[k]) for k in ("tree_low_percent", "positive_threshold_percent", "tree_high_percent")]
+    except (TypeError, ValueError):
+        raise ConfigError("eco_feedback의 tree_low_percent·positive_threshold_percent·tree_high_percent는 숫자여야 합니다")
+    if not 0 < lines[0] < lines[1] < lines[2] <= 100:
+        raise ConfigError("eco_feedback: 0 < tree_low_percent < positive_threshold_percent < tree_high_percent ≤ 100이어야 합니다")
 
 
 def load_screen_config(root: Path, screen_id: str, defaults: dict) -> dict:

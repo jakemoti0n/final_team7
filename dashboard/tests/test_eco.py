@@ -1,4 +1,4 @@
-"""분리수거 성공률 (POST /api/v1/eco → visitor/state의 eco, 하단 디스플레이 장면 ⑤ 나무 3상태).
+"""분리수거 성공률 (POST /api/v1/eco → visitor/state의 eco, 하단 디스플레이 장면 ⑤ 나무: 문구 3상태, 그림 5단계).
 근거: signage/docs/PRD_로봇_하단_디스플레이_v0.3.md 「분리수거 성공률 계약」"""
 import logging
 
@@ -46,7 +46,7 @@ def test_positive_negative_and_numbers(tmp_path):
     with client:
         response = send(client, GOOD)
         assert response.status_code == 200
-        shown = dict(state="positive", rate_percent=90, correct=18, total=20, method="ai_bin_inspection")
+        shown = dict(state="positive", level=4, rate_percent=90, correct=18, total=20, method="ai_bin_inspection")
         assert response.json() == {"accepted": True, "eco": shown}
         assert eco(client) == shown
         # 80 % 바로 아래는 부정. 보이는 숫자는 내림이라 기준 아래로 보인다 (79.9 → 79)
@@ -158,10 +158,35 @@ def test_robot_token_does_not_open_eco(tmp_path):
 
 
 def test_thresholds_from_settings(tmp_path):
-    client, _ = make(tmp_path, eco_positive_percent=95, eco_min_samples=5, eco_max_age_s=60)
+    client, _ = make(tmp_path, eco_tree_low_percent=50, eco_positive_percent=95, eco_tree_high_percent=100,
+                     eco_min_samples=5, eco_max_age_s=60)
     with client:
         send(client, {**GOOD, "verified_correct_count": 4, "verified_total_count": 5})
-        assert eco(client)["state"] == "negative" and eco(client)["total"] == 5
+        assert eco(client)["state"] == "negative" and eco(client)["level"] == 2 and eco(client)["total"] == 5
+        send(client, {**GOOD, "verified_correct_count": 5, "verified_total_count": 5})
+        assert eco(client)["level"] == 4   # 100 % 이상만 4단계
+
+
+@pytest.mark.parametrize("correct, level, state", [
+    (0, 1, "negative"), (599, 1, "negative"),       # 60 % 미만 → Tree - 25P
+    (600, 2, "negative"), (799, 2, "negative"),     # 60 ~ 79.9 % → 50P
+    (800, 3, "positive"), (899, 3, "positive"),     # 80 ~ 89.9 % → 75P (긍정 문구는 여기부터)
+    (900, 4, "positive"), (1000, 4, "positive"),    # 90 % 이상 → 100P
+])
+def test_tree_levels(correct, level, state):
+    record = dict(quality="ok", method="ai_bin_inspection", correct=correct, total=1000)
+    shown = judge(record, 80, 20)
+    assert (shown["level"], shown["state"], shown["rate_percent"]) == (level, state, correct // 10)
+
+
+@pytest.mark.parametrize("percents", [
+    dict(eco_tree_low_percent=80),                        # 낮은 것 = 긍정
+    dict(eco_positive_percent=95),                        # 긍정 > 높은 것
+    dict(eco_tree_low_percent=70, eco_tree_high_percent=65),
+])
+def test_tree_percents_must_be_in_order(tmp_path, percents):
+    with pytest.raises(ValueError, match="eco percents must be in order"):
+        Settings(map_yaml=write_map(tmp_path), **percents)
 
 
 def test_judge_none_is_initial():

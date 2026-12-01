@@ -236,15 +236,17 @@ describe('scene ⑤ eco tree (PRD v0.3.6)', () => {
 
   it('shows numbers only when judged, says who checked, and speaks softly when negative', () => {
     const initial = ecoText({ state: 'initial' })
-    expect(initial).toEqual({ tree: 'initial', kicker: '우리가 함께 키우는 나무', title: '분리수거 결과를 모으는 중이에요', detail: null, hint: null })
+    expect(initial).toEqual({ tree: 'initial', picture: 0, kicker: '우리가 함께 키우는 나무', title: '분리수거 결과를 모으는 중이에요', detail: null, hint: null })
     expect(ecoText(null)).toEqual(initial)        // 서버와 끊김·예전 서버
     expect(ecoText(undefined)).toEqual(initial)
-    const good = ecoText({ state: 'positive', rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' })
+    const good = ecoText({ state: 'positive', level: 4, rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' })
     expect(good.tree).toBe('positive')
+    expect(good.picture).toBe(100)
     expect(good.detail).toBe('수거함을 비운 뒤 · AI 확인 20건 중 18건 바르게')
     expect(good.hint).toBeNull()
-    const bad = ecoText({ state: 'negative', rate_percent: 65, correct: 13, total: 20, method: 'human_audit' })
+    const bad = ecoText({ state: 'negative', level: 2, rate_percent: 65, correct: 13, total: 20, method: 'human_audit' })
     expect(bad.tree).toBe('negative')
+    expect(bad.picture).toBe(50)
     expect(bad.detail).toBe('수거함을 비운 뒤 · 직접 확인 20건 중 13건 바르게')
     expect(bad.hint).toBe('재활용할 수 있는 것은 재활용 칸, 나머지는 일반 칸에 넣어 주세요')
     for (const word of ['잘못', '실패', '오염', '위험']) expect(bad.title + bad.hint).not.toContain(word)
@@ -252,10 +254,10 @@ describe('scene ⑤ eco tree (PRD v0.3.6)', () => {
   })
 
   it('uses the words from display.json and falls back to the defaults for the missing ones', () => {
-    const good = { state: 'positive', rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' } as const
-    const bad = { ...good, state: 'negative', rate_percent: 65, correct: 13 } as const
+    const good = { state: 'positive', level: 4, rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' } as const
+    const bad = { ...good, state: 'negative', level: 2, rate_percent: 65, correct: 13 } as const
     const words = { kicker: '함께 키워요', initial: '모으는 중', positive: '최고예요', negative: '조금 더 힘내요', negative_hint: '칸을 확인해 주세요' }
-    expect(ecoText({ state: 'initial' }, words)).toEqual({ tree: 'initial', kicker: '함께 키워요', title: '모으는 중', detail: null, hint: null })
+    expect(ecoText({ state: 'initial' }, words)).toEqual({ tree: 'initial', picture: 0, kicker: '함께 키워요', title: '모으는 중', detail: null, hint: null })
     expect(ecoText(good, words)).toMatchObject({ tree: 'positive', kicker: '함께 키워요', title: '최고예요', hint: null })
     expect(ecoText(bad, words)).toMatchObject({ title: '조금 더 힘내요', hint: '칸을 확인해 주세요', detail: '수거함을 비운 뒤 · AI 확인 20건 중 13건 바르게' })
     // 일부만 주면 나머지는 기본, 안내 줄은 null로 없앤다
@@ -272,8 +274,18 @@ describe('scene ⑤ eco tree (PRD v0.3.6)', () => {
     for (const bad of ['최고예요', { detail: '20건' }, { positive: 1 }, { positive: null }]) expect(withText(bad)).toBeNull()
   })
 
-  it('demo cycles initial → positive → negative', () => {
-    expect([0, 1, 2, 3].map(r => demoEco(r).state)).toEqual(['initial', 'positive', 'negative', 'initial'])
+  it('picks the tree picture from the level: 0 only before judging, at least 25 once judged', () => {
+    const judged = (state: 'positive' | 'negative', level: 1 | 2 | 3 | 4) => ecoText({ state, level, rate_percent: 50, correct: 10, total: 20, method: 'ai_bin_inspection' })
+    expect([judged('negative', 1), judged('negative', 2), judged('positive', 3), judged('positive', 4)].map(t => [t.picture, t.tree]))
+      .toEqual([[25, 'negative'], [50, 'negative'], [75, 'positive'], [100, 'positive']])
+    expect(ecoText({ state: 'initial' }).picture).toBe(0)
+  })
+
+  it('demo cycles the five pictures 0 → 25 → 50 → 75 → 100', () => {
+    expect([0, 1, 2, 3, 4, 5].map(r => ecoText(demoEco(r)).picture)).toEqual([0, 25, 50, 75, 100, 0])
+    expect([0, 1, 2, 3, 4].map(r => demoEco(r).state)).toEqual(['initial', 'negative', 'negative', 'positive', 'positive'])
+    // 데모 숫자도 기본 경계(60·80·90 %)와 맞는다
+    expect([1, 2, 3, 4].map(r => demoEco(r).rate_percent)).toEqual([55, 70, 85, 95])
     expect(demoDisplayContent().eco).toEqual({ enabled: true })
   })
 
@@ -282,9 +294,11 @@ describe('scene ⑤ eco tree (PRD v0.3.6)', () => {
     expect(parseDisplayContent(content)?.timing.eco_s).toBe(15)
     expect(parseDisplayContent({ ...content, eco: { enabled: 'yes' } })).toBeNull()
     const state: VisitorState = { server_utc: 'now', operating: 1, map: null, robots: [robot()] }
-    expect(parseVisitorState({ ...state, eco: { state: 'positive', rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' } })?.eco?.state).toBe('positive')
+    expect(parseVisitorState({ ...state, eco: { state: 'positive', level: 4, rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' } })?.eco?.level).toBe(4)
     expect(parseVisitorState({ ...state, eco: { state: 'initial' } })?.eco).toEqual({ state: 'initial' })
-    for (const eco of [{ state: 'great' }, { state: 'positive' }, { state: 'negative', rate_percent: 50, correct: 21, total: 20, method: 'x' }]) {
+    const numbers = { rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' }
+    for (const eco of [{ state: 'great' }, { state: 'positive' }, { state: 'negative', level: 1, rate_percent: 50, correct: 21, total: 20, method: 'x' },
+      { state: 'positive', ...numbers }, { state: 'positive', level: 2, ...numbers }, { state: 'negative', level: 3, ...numbers }, { state: 'positive', level: 5, ...numbers }]) {
       const parsed = parseVisitorState({ ...state, eco: eco as never })
       expect(parsed?.robots).toHaveLength(1)
       expect(parsed?.eco).toBeNull()

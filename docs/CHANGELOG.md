@@ -8,6 +8,21 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-01 (94) 하단 디스플레이 장면 ⑤ 나무 그림을 성공률에 따라 5단계로(웹 `/display`와 Jetson `signage` 둘 다). 문구는 3상태 그대로. Bridge 수정 없음
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build --force-recreate`
+- 서버 설정에 `eco_positive_percent`를 바꿔 두었다면 `eco_tree_low_percent`(60) < `eco_positive_percent` < `eco_tree_high_percent`(90)가 되게 맞춘다. 아니면 서버가 시작하지 않는다
+- Jetson `signage`: `git pull` 뒤 앱을 다시 켠다(`app.yaml`·화면 설정이 바뀌어 재시작 필요). `app.yaml`을 직접 고쳐 썼다면 `eco_feedback`에 `tree_low_percent: 60`, `tree_high_percent: 90`이 없어도 기본값으로 돈다
+
+**변경**
+- 그림: `signage/assets/images/Tree - 0P·25P·50P·75P·100P`(장식·선물이 늘어남). 판정 전(값 없음·10분 넘게 안 옴·품질 나쁨·20건 미만)은 0P, 판정이 나면 60 % 미만 25P, 60~79 % 50P, 80~89 % 75P, 90 % 이상 100P. 빈 나무는 「아직 모름」에만 쓰고, 판정이 나면 성적이 낮아도 25P부터. 문구는 80 %를 경계로 예전처럼 부정(25P·50P)·긍정(75P·100P)
+- 서버: 판정에 `level`(1~4)을 더함(`visitor/state`의 `eco`, `POST /api/v1/eco` 응답). 경계는 설정 `eco_tree_low_percent`(60)·`eco_positive_percent`(80)·`eco_tree_high_percent`(90), 이 순서가 아니면 시작 거부. 비교는 버림 전 값(79.9 %는 2단계)
+- 웹 `/display`: 그림 `ui/src/assets/display/tree-0·25·50·75·100.webp`(900 px, 24~54 KB), 예전 세 장은 지움. 단계와 문구 상태가 어긋난 값(예: 긍정인데 1단계)은 버리고 빈 나무. `?demo`는 바퀴마다 0 → 25 → 50 → 75 → 100(55·70·85·95 %)
+- Jetson `signage`: 판정(`eco_state_resolver`)에 같은 경계의 `level`, `app.yaml` `eco_feedback`에 `tree_low_percent`·`tree_high_percent`(순서가 틀리면 시작 거부). 화면 설정이 `states`(3) 대신 `trees`(0p·25p·50p·75p·100p, 단계마다 문구 파일 + 그림 묶음, 문구 파일은 세 개를 나눠 씀). 그림 `assets/images/tree_0p…100p.png`(1024 px), 예전 `tree_initial/positive/negative.png`와 `Pixel Art Tree - *.png` 원본은 지움. `--mock` 시연은 5단계를 차례로
+- 문서: PRD v0.3 → v0.3.8(장면 ⑤ 5단계 표·기준과 근거, FR-13, 계약의 `level`, v0.2 앱이 도는 곳을 Jetson으로 바로잡음). `signage/README.md`·`deploy/signage.service`를 Jetson Orin Nano(Ubuntu 24.04 arm64, GNOME) 기준으로: PySide6 6.12 arm64 휠이 PyPI에 있음(glibc 2.39 이상, 22.04에서는 안 됨), 자동 실행은 `/display` 키오스크를 끄고 켜기, Qt는 `xcb;wayland` 순서. 성공률을 보내는 Raspberry Pi는 다른 장치라 그대로
+- 시험: 서버 `test_eco` 11 추가(서버 285 통과), 단위 1 추가(89 통과), 디스플레이 e2e는 서버 값 25·50·75·100 그림 확인으로 넓힘(12 통과, Chrome), signage 15 추가(90 통과). signage 장면을 다섯 단계로 직접 그려 확인. `dashboard/README.md`·`guides/README.md`·`ui/DESIGN.md` §6·`signage/README.md`
+
 ## 2026-11-30 (93) 하단 디스플레이 장면 ⑤ 나무 그림을 새 픽셀 아트로 교체(웹 `/display`와 Pi `signage` 둘 다). 서버 코드·Bridge 수정 없음
 
 **할 일**

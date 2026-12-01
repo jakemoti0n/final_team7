@@ -244,7 +244,8 @@ DASHBOARD_CONFIG=/absolute/path/config.json .venv/bin/python -m uvicorn server.a
 | `guide_yaml` | `dashboard/guides/human_test_map_guide.yaml`(컨테이너는 `/data/guide.yaml`). 방문자 안내 약도 파일. 기본 로봇의 지도 좌표(m)로 그리고, 관제 화면이 읽고 쓰므로 **쓸 수 있는 곳**에 둔다. 파일이 없으면 빈 약도로 시작해 처음 저장할 때 만든다. 약도 그림은 옆 폴더 `<이름>_files/`(컨테이너는 `/data/guide_files/`). 생략하면 약도 API가 404 `guide_not_configured` |
 | `display_dir` | `dashboard/guides/display`(컨테이너는 `/data/display`, 처음 시작 때 이미지의 기본 폴더를 복사). 로봇 하단 디스플레이 내용 폴더: `display.json`(일정·문구·팜플렛 목록·장면 길이) + 팜플렛 그림(PNG·JPEG·WebP). 파일을 바꾸면 다음 요청에 반영된다. 방문자 화면처럼 `visitor_enabled`일 때만 열린다. 생략하면 디스플레이 API가 404 |
 | `eco_token_file` | `null`. 분리수거 성공률(`POST /api/v1/eco`) 토큰 파일. 환경 변수 `ECO_TOKEN`이 우선. 로봇 토큰과 같으면 서버가 시작하지 않는다 |
-| `eco_positive_percent` · `eco_min_samples` · `eco_max_age_s` · `eco_clock_skew_warn_s` | `80` · `20` · `600` · `600`. 긍정 나무 기준(%), 판정에 필요한 최소 건수, 서버가 마지막으로 받은 뒤 초기 나무로 돌아가는 시간(초), 보낸 쪽 시계가 이만큼 어긋나면 로그 경고(초) |
+| `eco_tree_low_percent` · `eco_positive_percent` · `eco_tree_high_percent` | `60` · `80` · `90`. 나무 그림 단계의 경계(%): 미만 1단계(25P), 이상 2단계(50P), 긍정 이상 3단계(75P)·긍정 문구, 높은 것 이상 4단계(100P). 이 순서로 커야 한다(아니면 서버가 시작하지 않음) |
+| `eco_min_samples` · `eco_max_age_s` · `eco_clock_skew_warn_s` | `20` · `600` · `600`. 판정에 필요한 최소 건수, 서버가 마지막으로 받은 뒤 초기 나무(0P)로 돌아가는 시간(초), 보낸 쪽 시계가 이만큼 어긋나면 로그 경고(초) |
 | `robot_token_file` | `null`. 로봇용 경로 토큰 파일. 환경 변수 `ROBOT_TOKEN`이 우선 (「로봇 토큰과 인터넷 공개」) |
 | `allow_no_robot_token` | 기본 `config.json`은 `true`(로컬 개발), 설정에서 빼면 `false`. 토큰이 없을 때 로봇용 경로를 열어 둘지. **인터넷에 열 때는 `false`** |
 
@@ -313,7 +314,7 @@ DASHBOARD_CONFIG=/absolute/path/config.json .venv/bin/python -m uvicorn server.a
 Raspberry Pi(로봇 ROS 2 네트워크 밖)가 서버로 직접 HTTPS로 보낸다. 근거는 `signage/docs/PRD_로봇_하단_디스플레이_v0.3.md` 「분리수거 성공률 계약」, 검사는 `server/eco.py`.
 
 - 본문: `{"schema_version": 1, "observed_at", "window_start", "window_end", "source", "evaluation_method", "verified_correct_count", "verified_total_count", "quality"}`. 시각은 시간대를 적은 ISO 8601이고 `window_start ≤ window_end ≤ observed_at`. 집계 기간은 **수거함을 비운 뒤 누적**(`window_start` = 비운 시각, 비우면 건수를 0부터)
-- 판정(서버): `quality`가 `ok`이고, `evaluation_method`가 `ai_bin_inspection`(수거함에 들어간 뒤 AI 확인)·`verified_route_log`·`human_audit`·`sensor_verified` 중 하나이고, 확인한 건수가 `eco_min_samples`(20) 이상이면 성공률 ≥ `eco_positive_percent`(80 %)는 `positive`, 미만은 `negative`. 아니면 `initial`(숫자 없음). 보이는 %는 내림
+- 판정(서버): `quality`가 `ok`이고, `evaluation_method`가 `ai_bin_inspection`(수거함에 들어간 뒤 AI 확인)·`verified_route_log`·`human_audit`·`sensor_verified` 중 하나이고, 확인한 건수가 `eco_min_samples`(20) 이상이면 판정한다. 문구는 성공률 ≥ `eco_positive_percent`(80 %)면 `positive`, 미만은 `negative`. 그림은 `level` 1~4: 60 % 미만 1(Tree - 25P), 60~79 % 2(50P), 80~89 % 3(75P), 90 % 이상 4(100P). 판정하지 못하면 `initial`(숫자·단계 없음, 빈 나무 0P). 판정이 나면 성적이 낮아도 최소 1단계. 보이는 %는 내림
 - **오래됨은 서버가 받은 시각으로** 잰다(Pi는 시간 동기화가 보장되지 않음). 마지막으로 받은 뒤 `eco_max_age_s`(600초)가 지나면 `initial`. 그래서 Pi는 값이 그대로여도 1분쯤마다 보낸다. Pi 시계가 `eco_clock_skew_warn_s` 넘게 어긋나면 로그에 한 번 경고
 - 응답: 정상이면 `{"accepted": true, "eco": <판정>}`. 형식이 틀리면 422 `invalid_payload`(이유가 메시지에)이고 마지막 정상 값은 그대로. 토큰이 틀리면 401
 - 서버를 다시 켜면 비어서 `initial`부터(Pi가 다음에 보내면 돌아온다)

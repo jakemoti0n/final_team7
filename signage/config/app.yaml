@@ -57,7 +57,11 @@ eco_feedback:
   max_data_age_seconds: 600        # 집계 후 이 시간이 지나면 판정 안 함(initial)
   evaluation_window_hours: 24      # 평가 창이 이보다 길면 판정 안 함
   min_verified_samples: 20         # 검증 건수가 이보다 적으면 initial + '평가 준비 중'
-  positive_threshold_percent: 80   # 테스트용 초기값. 최종 정책 아님
+  # 나무 그림 5단계 (웹 디스플레이와 같은 경계): 판정 전 0P,
+  # tree_low 미만 25P, 그 이상 50P, positive 이상 75P(긍정 문구), tree_high 이상 100P
+  tree_low_percent: 60
+  positive_threshold_percent: 80   # 이 % 이상이면 긍정 문구
+  tree_high_percent: 90
   default_state: initial
 
 mock_data:                         # adapter: mock일 때만 사용
@@ -69,10 +73,12 @@ mock_data:                         # adapter: mock일 때만 사용
       - {general: 60, recycling: 10}
   eco_metrics:
     cycle_seconds: 36
-    scenarios:                     # 시연에서 나무 3상태를 차례로 보여 준다
-      - {verified_correct_count: 18, verified_total_count: 20}   # 90% → positive
-      - {verified_correct_count: 14, verified_total_count: 20}   # 70% → negative
-      - {verified_correct_count: 9,  verified_total_count: 10}   # 표본 부족 → initial
+    scenarios:                     # 시연에서 나무 5단계를 차례로 보여 준다
+      - {verified_correct_count: 9,  verified_total_count: 10}   # 표본 부족 → 0P (initial)
+      - {verified_correct_count: 11, verified_total_count: 20}   # 55% → 25P (negative)
+      - {verified_correct_count: 14, verified_total_count: 20}   # 70% → 50P (negative)
+      - {verified_correct_count: 17, verified_total_count: 20}   # 85% → 75P (positive)
+      - {verified_correct_count: 19, verified_total_count: 20}   # 95% → 100P (positive)
 
 logging:
   level: INFO

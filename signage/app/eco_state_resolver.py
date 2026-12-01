@@ -1,6 +1,11 @@
 """검증된 분리수거 건수 → 성공률 → 나무 상태 (PRD 5.4, 5.5).
 
 평가 근거가 하나라도 부족하면 판정하지 않고 initial을 유지한다. 적재율 등 다른 값으로 추정하지 않는다.
+
+문구는 3상태(state), 그림은 5단계(level). 웹 디스플레이(dashboard/server/eco.py)와 같은 경계:
+  level 0 = 판정 전(initial, Tree - 0P). 판정이 나면 성적이 낮아도 최소 1단계
+  level 1 < tree_low(60 %) ≤ level 2 < positive(80 %) ≤ level 3 < tree_high(90 %) ≤ level 4
+  level 1·2는 negative 문구, 3·4는 positive 문구
 """
 
 from __future__ import annotations
@@ -12,6 +17,7 @@ from typing import Any
 from .util import is_count, parse_timestamp
 
 STATES = ("initial", "positive", "negative")
+LEVELS = (0, 1, 2, 3, 4)
 EVALUATION_METHODS = ("verified_route_log", "human_audit", "sensor_verified")
 FUTURE_TOLERANCE_SECONDS = 30
 WINDOW_TOLERANCE_SECONDS = 60
@@ -23,6 +29,13 @@ class EcoPolicy:
     evaluation_window_hours: float = 24
     min_verified_samples: int = 20
     positive_threshold_percent: float = 80
+    tree_low_percent: float = 60      # 이 % 미만이면 1단계(25P), 이상이면 2단계(50P)
+    tree_high_percent: float = 90     # 이 % 이상이면 4단계(100P)
+
+    def __post_init__(self):
+        if not self.tree_low_percent < self.positive_threshold_percent < self.tree_high_percent <= 100:
+            raise ValueError("tree_low_percent < positive_threshold_percent < tree_high_percent ≤ 100이어야 합니다 "
+                             f"({self.tree_low_percent}, {self.positive_threshold_percent}, {self.tree_high_percent})")
 
     @classmethod
     def from_config(cls, section: dict) -> "EcoPolicy":
@@ -31,16 +44,19 @@ class EcoPolicy:
             evaluation_window_hours=float(section["evaluation_window_hours"]),
             min_verified_samples=int(section["min_verified_samples"]),
             positive_threshold_percent=float(section["positive_threshold_percent"]),
+            tree_low_percent=float(section["tree_low_percent"]),
+            tree_high_percent=float(section["tree_high_percent"]),
         )
 
 
 @dataclass(frozen=True)
 class EcoResult:
-    state: str  # initial | positive | negative
+    state: str  # initial | positive | negative (문구)
     evaluated: bool  # False면 '평가 준비 중' 안내 대상
     rate_percent: float | None
     sample_count: int | None
     reason: str
+    level: int = 0  # 그림 단계 0~4 (0 = 판정 전)
 
 
 def _not_evaluated(reason: str, samples: int | None = None) -> EcoResult:
@@ -91,4 +107,6 @@ def resolve_eco(metrics: Any, now: datetime, policy: EcoPolicy, tz: tzinfo) -> E
 
     rate = 100.0 * correct / total
     state = "positive" if rate >= policy.positive_threshold_percent else "negative"
-    return EcoResult(state, True, rate, total, f"성공률 {rate:.1f}% ({correct}/{total}, {method})")
+    lines = (policy.tree_low_percent, policy.positive_threshold_percent, policy.tree_high_percent)
+    level = 1 + sum(rate >= line for line in lines)
+    return EcoResult(state, True, rate, total, f"성공률 {rate:.1f}% ({correct}/{total}, {method}) → {level}단계", level)
