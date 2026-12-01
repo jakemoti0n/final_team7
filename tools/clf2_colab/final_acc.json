@@ -1,0 +1,42 @@
+{
+ "glass_color_9class": {
+  "n": 7200,
+  "acc": 0.929583,
+  "source": "existing-approved"
+ },
+ "pet_state": {
+  "n": 3200,
+  "acc": 0.724688,
+  "source": "existing-approved"
+ },
+ "plastic_state": {
+  "n": 1600,
+  "acc": 0.79375,
+  "source": "existing-approved"
+ },
+ "vinyl_state": {
+  "n": 1600,
+  "acc": 0.846875,
+  "source": "new-finetune"
+ },
+ "paper_state": {
+  "n": 1000,
+  "acc": 0.815,
+  "source": "new-finetune"
+ },
+ "cup_state": {
+  "n": 1000,
+  "acc": 0.91,
+  "source": "existing-approved"
+ },
+ "foam_sort": {
+  "n": 1800,
+  "acc": 0.928333,
+  "source": "new-finetune"
+ },
+ "can_state": {
+  "n": 1000,
+  "acc": 0.808,
+  "source": "new-finetune"
+ }
+}
