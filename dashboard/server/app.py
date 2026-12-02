@@ -207,7 +207,13 @@ def create_app(settings=None, store=None, robot_token=None, users=None, eco_toke
     login_failures = {}   # (IP, 아이디) → 최근 실패 시각들(monotonic)
     base_store = store or Store(settings)
     # 분리수거 성공률 (장면 ⑤ 나무). 오래됨은 서버가 받은 시각으로 재므로 Store와 같은 시계를 쓴다
-    eco = EcoState(settings, base_store.monotonic, base_store.utc)
+    eco_path = None
+    if settings.eco_state_file:
+        eco_path = Path(settings.eco_state_file).expanduser()
+        eco_path = eco_path if eco_path.is_absolute() else ROOT.parent / eco_path
+    elif eco_enabled:
+        logging.warning("eco_state_file is not set: the bin-emptied baseline is kept in memory only (lost on restart)")
+    eco = EcoState(settings, base_store.monotonic, base_store.utc, eco_path)
     robots = {}           # robot_id → Robot. 넣은 순서 = 화면 목록 순서 (기본 로봇, 설정, 자동 등록 순)
     maps = {}             # (map_yaml, waypoints_yaml) → (메타, PNG, 자동 약도 SVG) 또는 None. 같은 파일은 한 번만 읽는다
     waypoint_files = {}   # (waypoint 실제 경로, map_yaml) → (WaypointFile, Lock). 같은 파일을 쓰는 로봇끼리 공유
@@ -1039,11 +1045,14 @@ def create_app(settings=None, store=None, robot_token=None, users=None, eco_toke
 
     # ---- 분리수거 성공률 (Raspberry Pi → 서버). 로봇 토큰과 다른 성공률 전용 토큰 ----
 
+    def eco_off():
+        return error(404, "eco_not_configured", "Set ECO_TOKEN or eco_token_file in the server config")
+
     @app.post("/api/v1/eco")
     async def receive_eco(request: Request):
         """Pi가 1분쯤마다(값이 그대로여도) 보낸다. 형식이 틀리면 422이고 마지막 정상 값은 그대로"""
         if not eco_enabled:
-            return error(404, "eco_not_configured", "Set ECO_TOKEN or eco_token_file in the server config")
+            return eco_off()
         if denied := unauthorized(request, eco_expected, "eco"):
             return denied
         raw, problem = await read_json(request, limit=4096)
@@ -1054,6 +1063,32 @@ def create_app(settings=None, store=None, robot_token=None, users=None, eco_toke
         except EcoError as exc:
             return error(422, "invalid_payload", str(exc))
         return {"accepted": True, "eco": view}
+
+    @app.get("/api/v1/eco")
+    async def eco_status(request: Request):
+        """관제 화면용: 판정, 받고 있는지, 비운 뒤 건수, 마지막 비움 (로그인 필요)"""
+        if denied := require_user(request)[1]:
+            return denied
+        if not eco_enabled:
+            return eco_off()
+        return JSONResponse(eco.status(), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/v1/eco/reset")
+    async def eco_reset(request: Request):
+        """수거함 비움: 그 순간 Pi의 누적을 기준점으로 (PRD v0.3.10). Pi가 꺼져 있어도 된다"""
+        user, denied = require_user(request)
+        if denied:
+            return denied
+        if not eco_enabled:
+            return eco_off()
+        try:
+            status = eco.reset()
+        except OSError:
+            return error(503, "eco_state_unavailable", "Bin-emptied baseline cannot be saved")
+        since = status["since_reset"]
+        audit.info("recycling bin emptied by %s (%s)", who(user),
+                   "baseline set from the last counts" if since is not None else "baseline waits for the next counts")
+        return status
 
     dist = ROOT / "ui" / "dist"
     if (dist / "assets").is_dir():

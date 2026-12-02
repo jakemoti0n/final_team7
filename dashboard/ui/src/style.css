@@ -346,6 +346,17 @@ button.danger:hover:not(:disabled){background:var(--color-bad-bg)}
 .fleet-list dt{min-width:72px;color:var(--color-text-muted)}
 .fleet-list dd{margin:0;color:var(--color-text)}
 .fleet-list button{align-self:flex-start;font-size:13px;padding:7px 12px}
+/* 분리수거 수거함 (플릿 현황 아래) */
+.eco-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(320px,1fr);gap:24px}
+.eco-body{display:flex;flex-direction:column;gap:12px;padding:18px 26px}
+.eco-judgement{margin:0;font-size:17px;font-weight:700;color:var(--color-ink)}
+.eco-body dl{margin:0;display:grid;gap:4px}
+.eco-body dl div{display:flex;gap:12px;font-size:13px}
+.eco-body dt{min-width:72px;color:var(--color-text-muted)}
+.eco-body dd{margin:0;color:var(--color-text)}
+.eco-body p{margin:0}
+.eco-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+@media(max-width:999px){.eco-row{grid-template-columns:1fr}}
 
 @media(max-width:1200px){
   .fleet-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}

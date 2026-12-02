@@ -370,6 +370,42 @@ test('fleet page opens another live robot on the control page', async ({ page, r
   await expect(page.getByTestId('patrol-state')).toContainText('일시정지')
 })
 
+test('fleet page recycling bin: counts since the bin was emptied, reset by the operator', async ({ page, request }) => {
+  // Pi는 카운터를 시작한 뒤 평생 누적을 보내고(window_start 고정), 서버가 비운 순간의 누적을 뺀다 (PRD v0.3.10)
+  const start = new Date(Date.now() - 3600_000).toISOString()
+  const body = (correct: number, total: number) => {
+    const now = new Date().toISOString()
+    return { schema_version: 1, observed_at: now, window_start: start, window_end: now, source: 'e2e', evaluation_method: 'ai_bin_inspection',
+      verified_correct_count: correct, verified_total_count: total, quality: 'ok' }
+  }
+  expect((await request.post('/api/v1/eco', { data: body(18, 20) })).ok()).toBe(true)
+  await page.goto('/?page=fleet')
+  const card = page.getByRole('region', { name: '분리수거 수거함' })
+  await expect(page.getByTestId('eco-judgement')).toHaveText('잘 되고 있음 · 성공률 90 % · 나무 4/4단계')
+  await expect(page.getByTestId('eco-counts')).toHaveText('확인 20건 중 맞음 18건')
+  // 확인 창에서 취소하면 그대로
+  page.once('dialog', dialog => void dialog.dismiss())
+  await card.getByRole('button', { name: '수거함 비움' }).click()
+  await expect(page.getByTestId('eco-counts')).toHaveText('확인 20건 중 맞음 18건')
+  let question = ''
+  page.once('dialog', dialog => { question = dialog.message(); void dialog.accept() })
+  await card.getByRole('button', { name: '수거함 비움' }).click()
+  await expect(card.getByRole('status')).toHaveText('비웠습니다. 지금부터 0건으로 다시 셉니다.')
+  expect(question).toContain('지금까지 센 20건을 빼고')
+  await expect(page.getByTestId('eco-counts')).toHaveText('확인 0건 중 맞음 0건')
+  await expect(page.getByTestId('eco-judgement')).toHaveText('판정 전 · 비운 뒤 0건 (20건부터 판정)')
+  await expect(page.getByTestId('eco-reset-at')).not.toHaveText('기록 없음')
+  expect((await (await request.get('/api/v1/visitor/state')).json()).eco).toEqual({ state: 'initial' })   // 하단 화면은 빈 나무
+  // Pi가 계속 누적을 보내면 비운 뒤 30건 중 22건으로 판정 (화면은 5초마다 갱신)
+  expect((await request.post('/api/v1/eco', { data: body(40, 50) })).ok()).toBe(true)
+  await expect(page.getByTestId('eco-judgement')).toHaveText('개선 필요 · 성공률 73 % · 나무 2/4단계', { timeout: 8000 })
+  await expect(page.getByTestId('eco-counts')).toHaveText('확인 30건 중 맞음 22건')
+  // 같은 window_start에서 누적이 줄면 서버가 거부하고 그대로
+  expect((await request.post('/api/v1/eco', { data: body(39, 50) })).status()).toBe(422)
+  mkdirSync('../artifacts', { recursive: true })
+  await card.screenshot({ path: '../artifacts/fleet-eco-card.png' })
+})
+
 test('live patrol termination sends a stop command; only Bridge-started nodes can be stopped', async ({ page, request }) => {
   const session = randomUUID()
   await request.post('/api/v1/telemetry', { data: telemetryV3('patrolling', 'running', session) })

@@ -179,7 +179,7 @@ Raspberry Pi가 `https://<DOMAIN>/api/v1/eco`로 성공률을 보내면 하단 �
 ECO_TOKEN=<.env의 값> python3 dashboard/tools/send_eco.py --url https://<DOMAIN> --correct 18 --total 20
 ```
 
-형식과 판정은 `dashboard/README.md` 「분리수거 성공률」. Pi 프로그램은 아직 정해지지 않았다.
+형식과 판정은 `dashboard/README.md` 「분리수거 성공률」. Pi는 카운터를 시작한 뒤 평생 누적을 보내고, **수거함을 비우면 관제 화면 「플릿 현황」 → 「분리수거 수거함」 → 「수거함 비움」**을 누른다(Pi가 꺼져 있어도 됨). 서버가 그 순간의 누적을 기준점으로 볼륨의 `/data/eco_state.json`에 남겨 컨테이너를 다시 만들어도 이어진다. Pi 구현 지시서는 Claude Docs 「Raspberry Pi 분리수거 성공률 전송 구현 지시서」.
 
 ## 8. 실행
 

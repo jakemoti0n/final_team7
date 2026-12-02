@@ -104,7 +104,7 @@ corepack pnpm dev
 |---|---|---|
 | 로봇용 (Bridge가 부름) | `POST /api/v1/telemetry`, `GET /api/v1/commands/next`, `POST /api/v1/commands/{id}/claim`, `POST /api/v1/commands/{id}/result` | 서버가 **공유 토큰**으로 검사: `Authorization: Bearer <토큰>`. 없거나 틀리면 401 `unauthorized` |
 | 분리수거 성공률 (Raspberry Pi가 부름) | `POST /api/v1/eco` | 로봇 토큰과 **다른** 성공률 전용 토큰(`ECO_TOKEN` 또는 `eco_token_file`)으로 검사. 토큰을 정하지 않으면 404 `eco_not_configured`(로컬 `allow_no_robot_token`이면 토큰 없이 받음). 아래 「분리수거 성공률」 |
-| 브라우저용 | 나머지 `/api/v1/*`(명령 요청·상태·WebSocket·지도·waypoint·회원 관리) | 서버가 **로그인 세션**(쿠키)으로 검사. 아래 「화면 로그인·회원 관리」 |
+| 브라우저용 | 나머지 `/api/v1/*`(명령 요청·상태·WebSocket·지도·waypoint·회원 관리·분리수거 상태 `GET /api/v1/eco`·수거함 비움 `POST /api/v1/eco/reset`) | 서버가 **로그인 세션**(쿠키)으로 검사. 아래 「화면 로그인·회원 관리」 |
 | 누구나 | 화면 파일(`/`, `/demo`, `/assets`), `/api/v1/auth/login`·`/auth/logout`, `/healthz` | 검사 없음. 화면은 열리지만 로그인 전에는 로그인 창만 보인다. 데모(`/demo`)는 서버 API를 쓰지 않는다 |
 
 토큰은 서버와 Bridge가 **같은 값**을 쓴다. git에 올리지 않는다. 16자 이상, 공백 없이. 만들기:
@@ -244,6 +244,7 @@ DASHBOARD_CONFIG=/absolute/path/config.json .venv/bin/python -m uvicorn server.a
 | `guide_yaml` | `dashboard/guides/human_test_map_guide.yaml`(컨테이너는 `/data/guide.yaml`). 방문자 안내 약도 파일. 기본 로봇의 지도 좌표(m)로 그리고, 관제 화면이 읽고 쓰므로 **쓸 수 있는 곳**에 둔다. 파일이 없으면 빈 약도로 시작해 처음 저장할 때 만든다. 약도 그림은 옆 폴더 `<이름>_files/`(컨테이너는 `/data/guide_files/`). 생략하면 약도 API가 404 `guide_not_configured` |
 | `display_dir` | `dashboard/guides/display`(컨테이너는 `/data/display`, 처음 시작 때 이미지의 기본 폴더를 복사). 로봇 하단 디스플레이 내용 폴더: `display.json`(일정·문구·팜플렛 목록·장면 길이) + 팜플렛 그림(PNG·JPEG·WebP). 파일을 바꾸면 다음 요청에 반영된다. 방문자 화면처럼 `visitor_enabled`일 때만 열린다. 생략하면 디스플레이 API가 404 |
 | `eco_token_file` | `null`. 분리수거 성공률(`POST /api/v1/eco`) 토큰 파일. 환경 변수 `ECO_TOKEN`이 우선. 로봇 토큰과 같으면 서버가 시작하지 않는다 |
+| `eco_state_file` | `null`(컨테이너는 `/data/eco_state.json`). 수거함 비움 기준점 파일. 서버가 쓰므로 **쓸 수 있는 곳**에 둔다. 생략하면 기준점을 메모리에만 두어 서버를 다시 켜면 잊는다(시작 때 경고). 읽을 수 없는 파일이면 로그에 남기고 기준점 없이 시작 |
 | `eco_tree_low_percent` · `eco_positive_percent` · `eco_tree_high_percent` | `60` · `80` · `90`. 나무 그림 단계의 경계(%): 미만 1단계(25P), 이상 2단계(50P), 긍정 이상 3단계(75P)·긍정 문구, 높은 것 이상 4단계(100P). 이 순서로 커야 한다(아니면 서버가 시작하지 않음) |
 | `eco_min_samples` · `eco_max_age_s` · `eco_clock_skew_warn_s` | `20` · `600` · `600`. 판정에 필요한 최소 건수, 서버가 마지막으로 받은 뒤 초기 나무(0P)로 돌아가는 시간(초), 보낸 쪽 시계가 이만큼 어긋나면 로그 경고(초) |
 | `robot_token_file` | `null`. 로봇용 경로 토큰 파일. 환경 변수 `ROBOT_TOKEN`이 우선 (「로봇 토큰과 인터넷 공개」) |
@@ -313,12 +314,16 @@ DASHBOARD_CONFIG=/absolute/path/config.json .venv/bin/python -m uvicorn server.a
 
 Raspberry Pi(로봇 ROS 2 네트워크 밖)가 서버로 직접 HTTPS로 보낸다. 근거는 `signage/docs/PRD_로봇_하단_디스플레이_v0.3.md` 「분리수거 성공률 계약」, 검사는 `server/eco.py`.
 
-- 본문: `{"schema_version": 1, "observed_at", "window_start", "window_end", "source", "evaluation_method", "verified_correct_count", "verified_total_count", "quality"}`. 시각은 시간대를 적은 ISO 8601이고 `window_start ≤ window_end ≤ observed_at`. 집계 기간은 **수거함을 비운 뒤 누적**(`window_start` = 비운 시각, 비우면 건수를 0부터)
+- 본문: `{"schema_version": 1, "observed_at", "window_start", "window_end", "source", "evaluation_method", "verified_correct_count", "verified_total_count", "quality"}`. 시각은 시간대를 적은 ISO 8601이고 `window_start ≤ window_end ≤ observed_at`
+- **건수는 Pi 카운터를 시작한 뒤 평생 누적**이다(PRD v0.3.10). `window_start` = 카운터를 시작한 시각(바뀌지 않음). Pi는 스스로 0으로 되돌리지 않는다
+- **수거함 비움은 서버가 기억한다**: 관제 화면 「플릿 현황」의 「분리수거 수거함」 → 「수거함 비움」(`POST /api/v1/eco/reset`, 로그인)이 그 순간 마지막으로 받은 누적을 기준점으로 `eco_state_file`에 저장하고, 판정·화면 숫자는 `누적 − 기준점`이다. 받은 값이 오래됐어도(Pi가 꺼져 있어도) 그 값으로 잡으므로 Pi를 다시 켜면 이어 센다. 아직 받은 값이 없으면 다음에 처음 받은 누적이 기준점. 감사 로그에 누가 비웠는지 남는다
+- `window_start`가 바뀌면 Pi 카운터를 처음부터 다시 센 것으로 보고 기준점을 0으로 둔다(스스로 0으로 되돌리던 예전 방식도 그대로 맞음). 같은 `window_start`에서 건수가 줄거나(직전 값·기준점보다) 맞은 건수가 확인한 건수보다 많이 늘면 422
+- `GET /api/v1/eco`(로그인): `{eco: <판정>, receiving, last_received_at, age_s, quality, since_reset: {correct, total} | null, reset_at, reset_pending, min_samples, saved}`. `since_reset`은 비운 뒤 건수(오래된 값이어도), `reset_pending`은 비웠는데 아직 기준점이 없음, `saved`는 `eco_state_file`을 쓰는지. 수거함 비움도 같은 모양을 돌려준다. 기준점을 저장하지 못하면 503 `eco_state_unavailable`(기준점 그대로)
 - 판정(서버): `quality`가 `ok`이고, `evaluation_method`가 `ai_bin_inspection`(수거함에 들어간 뒤 AI 확인)·`verified_route_log`·`human_audit`·`sensor_verified` 중 하나이고, 확인한 건수가 `eco_min_samples`(20) 이상이면 판정한다. 문구는 성공률 ≥ `eco_positive_percent`(80 %)면 `positive`, 미만은 `negative`. 그림은 `level` 1~4: 60 % 미만 1(Tree - 25P), 60~79 % 2(50P), 80~89 % 3(75P), 90 % 이상 4(100P). 판정하지 못하면 `initial`(숫자·단계 없음, 빈 나무 0P). 판정이 나면 성적이 낮아도 최소 1단계. 보이는 %는 내림
 - **오래됨은 서버가 받은 시각으로** 잰다(Pi는 시간 동기화가 보장되지 않음). 마지막으로 받은 뒤 `eco_max_age_s`(600초)가 지나면 `initial`. 그래서 Pi는 값이 그대로여도 1분쯤마다 보낸다. Pi 시계가 `eco_clock_skew_warn_s` 넘게 어긋나면 로그에 한 번 경고
 - 응답: 정상이면 `{"accepted": true, "eco": <판정>}`. 형식이 틀리면 422 `invalid_payload`(이유가 메시지에)이고 마지막 정상 값은 그대로. 토큰이 틀리면 401
-- 서버를 다시 켜면 비어서 `initial`부터(Pi가 다음에 보내면 돌아온다)
-- 시험: `python3 dashboard/tools/send_eco.py --correct 18 --total 20` (클라우드는 `--url https://<도메인>`과 `ECO_TOKEN=...`)
+- 서버를 다시 켜면 받은 값은 비어서 `initial`부터(Pi가 다음에 보내면 돌아온다). 기준점은 `eco_state_file`에 남는다
+- 시험: `python3 dashboard/tools/send_eco.py --correct 18 --total 20` (클라우드는 `--url https://<도메인>`과 `ECO_TOKEN=...`). 한 번씩 보내면 `window_start`가 매번 달라 보낸 숫자가 그대로 쓰인다. 수거함 비움을 시험하려면 같은 `--start`로 늘어나는 누적을 보낸다(`send_eco.py` 맨 위 예)
 
 ## 인터페이스와 구조
 

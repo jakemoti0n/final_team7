@@ -1,5 +1,6 @@
-"""분리수거 성공률 (POST /api/v1/eco → visitor/state의 eco, 하단 디스플레이 장면 ⑤ 나무: 문구 3상태, 그림 5단계).
-근거: signage/docs/PRD_로봇_하단_디스플레이_v0.3.md 「분리수거 성공률 계약」"""
+"""분리수거 성공률 (POST /api/v1/eco → visitor/state의 eco, 하단 디스플레이 장면 ⑤ 나무: 문구 3상태, 그림 5단계)
+과 수거함 비움(POST /api/v1/eco/reset, 기준점). 근거: signage/docs/PRD_로봇_하단_디스플레이_v0.3.md 「분리수거 성공률 계약」"""
+import json
 import logging
 
 import pytest
@@ -10,6 +11,7 @@ from server.display import DisplayError, validate as validate_display
 from server.eco import EcoError, judge, validate
 from server.models import Settings
 from server.state import Store
+from server.users import UserStore
 from tests.test_robots import Clock, write_map
 
 TOKEN = "eco-token-0123456789"
@@ -26,11 +28,17 @@ GOOD = {
 }
 
 
-def make(tmp_path, eco_token=TOKEN, **settings):
+def make(tmp_path, eco_token=TOKEN, users=None, **settings):
     clock = Clock()
     s = Settings(map_yaml=write_map(tmp_path), visitor_enabled=True, **settings)
-    client = TestClient(create_app(s, Store(s, clock, lambda: "2026-10-13T00:00:00Z"), eco_token=eco_token))
+    client = TestClient(create_app(s, Store(s, clock, lambda: "2026-10-13T00:00:00Z"), eco_token=eco_token, users=users))
     return client, clock
+
+
+def fresh(n, **counts):
+    """카운터를 새로 시작한 묶음 (window_start가 다름). 앞의 값과 상관없는 건수를 보낼 때. n = 0~8"""
+    return {**GOOD, "window_start": f"2026-10-13T0{n}:00:00+09:00",
+            **{f"verified_{k}_count": v for k, v in counts.items()}}
 
 
 def send(client, body, token=TOKEN):
@@ -50,9 +58,9 @@ def test_positive_negative_and_numbers(tmp_path):
         assert response.json() == {"accepted": True, "eco": shown}
         assert eco(client) == shown
         # 80 % 바로 아래는 부정. 보이는 숫자는 내림이라 기준 아래로 보인다 (79.9 → 79)
-        send(client, {**GOOD, "verified_correct_count": 799, "verified_total_count": 1000})
+        send(client, fresh(1, correct=799, total=1000))
         assert eco(client)["state"] == "negative" and eco(client)["rate_percent"] == 79
-        send(client, {**GOOD, "verified_correct_count": 16})
+        send(client, fresh(2, correct=16, total=20))
         assert eco(client)["state"] == "positive" and eco(client)["rate_percent"] == 80
 
 
@@ -163,7 +171,9 @@ def test_thresholds_from_settings(tmp_path):
     with client:
         send(client, {**GOOD, "verified_correct_count": 4, "verified_total_count": 5})
         assert eco(client)["state"] == "negative" and eco(client)["level"] == 2 and eco(client)["total"] == 5
-        send(client, {**GOOD, "verified_correct_count": 5, "verified_total_count": 5})
+        send(client, {**GOOD, "verified_correct_count": 5, "verified_total_count": 6})   # 같은 카운터에서 1건 더, 맞음
+        assert eco(client)["level"] == 2
+        send(client, fresh(1, correct=5, total=5))
         assert eco(client)["level"] == 4   # 100 % 이상만 4단계
 
 
@@ -219,6 +229,8 @@ def test_eco_off_without_token(tmp_path, monkeypatch):
         response = send(client, GOOD)
         assert response.status_code == 404 and response.json()["error"]["code"] == "eco_not_configured"
         assert eco(client) == {"state": "initial"}
+        for response in (client.get("/api/v1/eco"), client.post("/api/v1/eco/reset")):
+            assert response.status_code == 404 and response.json()["error"]["code"] == "eco_not_configured"
 
 
 def test_display_eco_switch():
@@ -229,3 +241,141 @@ def test_display_eco_switch():
     for bad in ({"enabled": "yes"}, {"on": True}, []):
         with pytest.raises(DisplayError, match="eco must"):
             validate_display({**base, "eco": bad})
+
+
+# ---- 수거함 비움 (PRD v0.3.10): Pi는 평생 누적, 서버가 비운 순간의 누적을 기준점으로 뺀다 ----
+
+def status(client):
+    return client.get("/api/v1/eco").json()
+
+
+def counts(correct, total):
+    return {**GOOD, "verified_correct_count": correct, "verified_total_count": total}
+
+
+def test_reset_counts_from_baseline(tmp_path):
+    client, _ = make(tmp_path)
+    with client:
+        send(client, counts(18, 20))
+        before = status(client)
+        assert before["since_reset"] == {"correct": 18, "total": 20} and before["reset_at"] is None
+        assert before["receiving"] and before["last_received_at"] == "2026-10-13T00:00:00Z"
+        after = client.post("/api/v1/eco/reset").json()
+        assert after["since_reset"] == {"correct": 0, "total": 0} and after["reset_at"] == "2026-10-13T00:00:00Z"
+        assert after["eco"] == {"state": "initial"} and eco(client) == {"state": "initial"}   # 비운 직후는 20건 미만
+        response = send(client, counts(40, 50))   # 비운 뒤 30건 중 22건
+        assert response.json()["eco"] == dict(state="negative", level=2, rate_percent=73, correct=22, total=30,
+                                              method="ai_bin_inspection")
+        assert status(client)["since_reset"] == {"correct": 22, "total": 30}
+
+
+def test_reset_while_sender_is_off(tmp_path):
+    # Pi가 꺼진 동안 비워도 마지막으로 받은 누적이 기준점이 된다. 다시 켜면 그 누적에서 이어 센다
+    client, clock = make(tmp_path)
+    with client:
+        send(client, counts(18, 20))
+        clock.now = 3600
+        assert not status(client)["receiving"] and eco(client) == {"state": "initial"}
+        assert client.post("/api/v1/eco/reset").json()["since_reset"] == {"correct": 0, "total": 0}
+        send(client, counts(38, 40))
+        assert eco(client)["correct"] == 20 and eco(client)["total"] == 20
+
+
+def test_reset_before_any_counts_waits_for_the_next(tmp_path):
+    client, _ = make(tmp_path)
+    with client:
+        response = client.post("/api/v1/eco/reset").json()
+        assert response["reset_pending"] and response["since_reset"] is None
+        send(client, counts(18, 20))   # 이 누적이 기준점
+        assert status(client)["since_reset"] == {"correct": 0, "total": 0} and not status(client)["reset_pending"]
+        send(client, counts(40, 42))
+        assert eco(client)["correct"] == 22 and eco(client)["total"] == 22
+        # 셀 수 없는 묶음(null)만 받은 뒤 비워도 다음 숫자를 기다린다
+        send(client, {**counts(None, None), "quality": "camera_error"})
+        assert client.post("/api/v1/eco/reset").json()["reset_pending"]
+        send(client, counts(41, 43))
+        assert status(client)["since_reset"] == {"correct": 0, "total": 0}
+
+
+def test_reset_survives_server_restart(tmp_path):
+    path = tmp_path / "data" / "eco_state.json"
+    client, _ = make(tmp_path, eco_state_file=str(path))
+    with client:
+        send(client, counts(18, 20))
+        assert client.post("/api/v1/eco/reset").json()["saved"]
+    saved = json.loads(path.read_text())
+    assert saved["correct"] == 18 and saved["total"] == 20 and saved["reset_at"] == "2026-10-13T00:00:00Z"
+    client, _ = make(tmp_path, eco_state_file=str(path))
+    with client:
+        assert status(client)["reset_at"] == "2026-10-13T00:00:00Z" and status(client)["since_reset"] is None
+        send(client, counts(40, 50))
+        assert eco(client)["correct"] == 22 and eco(client)["total"] == 30
+        # 재시작으로 직전 값을 잊어도 기준점보다 줄면 거부
+        assert send(client, counts(10, 15)).status_code == 422
+
+
+def test_counter_restart_drops_the_baseline(tmp_path, caplog):
+    # window_start가 바뀌면 Pi 카운터가 처음부터 다시 셈 (재설치 등). 스스로 0으로 되돌리던 예전 방식도 이렇게 맞는다
+    client, _ = make(tmp_path)
+    with client, caplog.at_level(logging.INFO):
+        send(client, counts(18, 20))
+        client.post("/api/v1/eco/reset")
+        send(client, fresh(7, correct=19, total=20))
+        assert eco(client)["correct"] == 19 and eco(client)["total"] == 20
+        assert status(client)["reset_at"] == "2026-10-13T00:00:00Z"   # 마지막 비움 시각은 남는다
+        assert any("counter restarted" in r.message for r in caplog.records)
+
+
+@pytest.mark.parametrize("correct, total", [
+    (17, 21),   # 맞은 건수가 줄어듦
+    (18, 19),   # 확인한 건수가 줄어듦
+    (21, 22),   # 맞은 건수가 확인한 건수보다 많이 늘어남 (+3 / +2)
+])
+def test_counts_going_backwards_rejected(tmp_path, correct, total):
+    client, _ = make(tmp_path)
+    with client:
+        send(client, counts(18, 20))
+        response = send(client, counts(correct, total))
+        assert response.status_code == 422 and "backwards" in response.json()["error"]["message"]
+        assert eco(client)["correct"] == 18 and eco(client)["total"] == 20   # 마지막 정상 값 그대로
+        assert send(client, counts(19, 21)).status_code == 200
+
+
+def test_bad_state_file_starts_without_baseline(tmp_path, caplog):
+    path = tmp_path / "eco_state.json"
+    path.write_text("{broken")
+    with caplog.at_level(logging.ERROR):
+        client, _ = make(tmp_path, eco_state_file=str(path))
+    with client:
+        assert any("cannot read" in r.message for r in caplog.records)
+        send(client, counts(18, 20))
+        assert eco(client)["total"] == 20
+
+
+def test_reset_not_saved_keeps_baseline(tmp_path):
+    blocker = tmp_path / "not-a-folder"
+    blocker.write_text("")
+    client, _ = make(tmp_path, eco_state_file=str(blocker / "eco_state.json"))
+    with client:
+        send(client, counts(18, 20))
+        response = client.post("/api/v1/eco/reset")
+        assert response.status_code == 503 and response.json()["error"]["code"] == "eco_state_unavailable"
+        assert status(client)["since_reset"] == {"correct": 18, "total": 20} and status(client)["reset_at"] is None
+
+
+def test_status_and_reset_need_login(tmp_path):
+    users = UserStore(":memory:")
+    users.create("admin", "first-pass", "Admin", must_change=False)
+    client, _ = make(tmp_path, users=users)
+    with client:
+        send(client, counts(18, 20))
+        assert client.get("/api/v1/eco").status_code == 401
+        assert client.post("/api/v1/eco/reset").status_code == 401
+        assert eco(client)["total"] == 20   # 비우지 않았음
+        # Pi 토큰으로는 비울 수 없다 (화면 로그인만)
+        assert client.post("/api/v1/eco/reset", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 401
+        assert client.post("/api/v1/auth/login", json={"username": "admin", "password": "first-pass"}).status_code == 200
+        assert client.post("/api/v1/eco/reset", headers={"Origin": "https://evil.example"}).status_code == 403
+        assert client.post("/api/v1/eco/reset").status_code == 200
+        assert status(client)["since_reset"] == {"correct": 0, "total": 0}
+    users.close()

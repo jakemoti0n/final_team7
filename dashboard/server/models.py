@@ -281,6 +281,9 @@ class Settings(StrictModel):
     # 로봇 토큰과 다른 토큰을 쓴다: 환경 변수 ECO_TOKEN이 우선, 없으면 이 파일. 둘 다 없으면 성공률을 받지 않는다
     # (allow_no_robot_token이면 토큰 없이 받음, 로컬 개발용)
     eco_token_file: str | None = None
+    # 수거함 비움 기준점 파일 (저장소 루트 기준 상대경로 또는 절대경로, 서버가 쓴다. Docker: /data/eco_state.json).
+    # 관제 화면 「수거함 비움」이 그 순간 Pi의 누적을 기준점으로 저장하고 판정은 「누적 − 기준점」. 비우면 메모리에만(재시작하면 잊음)
+    eco_state_file: str | None = None
     # 나무 그림 단계(판정이 났을 때): eco_tree_low_percent 미만 1단계(Tree - 25P), 그 이상 2단계(50P),
     # eco_positive_percent 이상 3단계(75P)·긍정 문구, eco_tree_high_percent 이상 4단계(100P). 낮은 것 < 긍정 < 높은 것
     eco_tree_low_percent: Annotated[float, Field(gt=0, le=100)] = 60

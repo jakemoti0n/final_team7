@@ -11,6 +11,13 @@ Pi가 보낼 것과 같은 묶음(POST /api/v1/eco)을 만들어 보내고, 서�
   ECO_TOKEN=... python3 dashboard/tools/send_eco.py --url https://<도메인> --correct 18 --total 20
 
 서버는 마지막으로 받은 뒤 600초가 지나면 초기 나무로 돌아간다. 계속 보이게 하려면 --every 60으로 1분마다 보낸다.
+
+건수는 Pi 카운터를 시작한(window_start) 뒤 평생 누적이다(PRD v0.3.10). 서버는 관제 화면 「수거함 비움」 때의 누적을
+빼서 판정한다. 한 번씩 보내면 window_start가 매번 달라져 서버가 「카운터를 새로 시작」으로 보고 보낸 숫자를 그대로 쓴다.
+수거함 비움을 시험하려면 같은 --start로 늘어나는 누적을 보낸다:
+  python3 dashboard/tools/send_eco.py --start 2026-12-02T09:00:00+09:00 --correct 18 --total 20
+  (관제 화면 → 플릿 현황 → 수거함 비움)
+  python3 dashboard/tools/send_eco.py --start 2026-12-02T09:00:00+09:00 --correct 40 --total 50   # → 비운 뒤 22/30
 """
 import argparse
 from datetime import datetime, timedelta, timezone
@@ -27,7 +34,7 @@ def body(args):
     return {
         "schema_version": 1,
         "observed_at": now.isoformat(timespec="seconds"),
-        "window_start": (now - timedelta(hours=args.hours)).isoformat(timespec="seconds"),   # 수거함을 비운 시각
+        "window_start": args.start,   # 카운터를 시작한 시각 (같으면 같은 누적)
         "window_end": now.isoformat(timespec="seconds"),
         "source": args.source,
         "evaluation_method": args.method,
@@ -59,12 +66,16 @@ def main():
     parser.add_argument("--url", default="http://127.0.0.1:8000", help="dashboard server (default: local)")
     parser.add_argument("--correct", type=int, required=True, help="items found in the right bin")
     parser.add_argument("--total", type=int, required=True, help="items checked since the bin was emptied")
-    parser.add_argument("--hours", type=float, default=1, help="hours since the bin was emptied (window_start)")
+    parser.add_argument("--start", help="when the counter started (window_start, ISO 8601 with a time zone). "
+                        "Default: --hours before the first send, kept the same with --every")
+    parser.add_argument("--hours", type=float, default=1, help="hours since the counter started, when --start is not given")
     parser.add_argument("--method", default="ai_bin_inspection", help="evaluation_method (default: ai_bin_inspection)")
     parser.add_argument("--quality", default="ok")
     parser.add_argument("--source", default="send_eco.py")
     parser.add_argument("--every", type=float, help="keep sending every N seconds (Ctrl+C to stop)")
     args = parser.parse_args()
+    if args.start is None:
+        args.start = (datetime.now(timezone.utc).astimezone() - timedelta(hours=args.hours)).isoformat(timespec="seconds")
     if args.every is None:
         sys.exit(0 if send(args) else 1)
     while True:
