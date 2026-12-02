@@ -3,6 +3,8 @@ import { ageText, timeText } from '../format'
 import { useVisitorData } from '../features/visitor/useVisitorData'
 import { VisitorMap } from '../features/visitor/VisitorMap'
 import { GuideVisitorMap } from '../features/visitor/GuideVisitorMap'
+import { pickTheme } from '../features/theme/theme'
+import { Garland, SantaHat, Snowfall } from '../features/theme/WinterDecor'
 import { dashedCircle, operatingText, positionAge, visitorStatus, type VisitorRobot } from '../features/visitor/visitor'
 
 /**
@@ -16,12 +18,19 @@ export function VisitorPage({ demo }: { demo: boolean }) {
     if (!r.position) return '위치 정보 없음'
     return problem || r.position.stale ? `마지막 위치 · ${ageText(positionAge(r.position, since))}` : '지도에 표시 중'
   }
-  return <div className="visitor">
+  // 계절 꾸밈 (display.json의 theme). 서버와 끊겨도 마지막으로 받은 값을 그대로
+  const winter = pickTheme(state?.theme, demo, location.search) === 'winter'
+  return <div className="visitor" data-theme={winter ? 'winter' : undefined}>
     {demo && <div className="demo-banner">데모 데이터 · 실제 로봇 위치가 아닙니다</div>}
-    <header className="visitor-head"><div className="visitor-inner">
-      <span className="brand-mark" aria-hidden="true">L</span>
-      <div><h1>LIMBO 실시간 안내</h1><p>행사장을 순찰하는 스마트 쓰레기통 로봇 LIMBO가 지금 어디 있는지 알려 드립니다.</p></div>
-    </div></header>
+    <header className="visitor-head">
+      {winter && <Snowfall count={14} seed={5} className="visitor-snow" />}
+      <div className="visitor-inner">
+        <span className="brand-mark" aria-hidden="true">L{winter && <SantaHat className="visitor-hat" />}</span>
+        <div><h1>LIMBO 실시간 안내</h1><p>행사장을 순찰하는 스마트 쓰레기통 로봇 LIMBO가 지금 어디 있는지 알려 드립니다.</p>
+          {winter && <p className="visitor-greeting" data-testid="visitor-greeting">즐거운 크리스마스 보내세요</p>}</div>
+      </div>
+      {winter && <Garland count={10} className="visitor-garland" />}
+    </header>
     {closed ? <main className="visitor-inner visitor-body"><section className="card visitor-closed" role="status" data-testid="visitor-closed">
       <h2 className="card-heading">지금은 안내를 하지 않습니다</h2><p>행사 기간에만 LIMBO 위치를 안내합니다.</p></section></main>
     : <main className="visitor-inner visitor-body">

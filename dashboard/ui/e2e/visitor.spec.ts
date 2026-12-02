@@ -79,6 +79,9 @@ test('visitor page shows a live robot without login and marks lost updates', asy
     await expect(robot(page)).toContainText('순찰 중')
     await expect(marker(page)).toHaveCount(1)
     await expect(marker(page)).not.toHaveClass(/stale/)
+    // 저장소의 display.json이 겨울 꾸밈을 켜 두었다 (visitor/state의 theme)
+    expect(body.theme).toBe('winter')
+    await expect(page.locator('.visitor')).toHaveAttribute('data-theme', 'winter')
     // 안내 약도가 없으면(시험 서버는 아직 저장 전) 자동 약도가 메인
     await expect(page.getByTestId('visitor-guide-map')).toHaveCount(0)
     await expect(page.getByTestId('visitor-map-background')).toHaveAttribute('href', '/api/v1/visitor/map_sketch.svg')

@@ -17,9 +17,10 @@ export interface VisitorMap { resolution: number; origin: number[]; width: numbe
 /** guide: 안내 약도의 판(revision). 바뀌면 GET /api/v1/visitor/guide로 다시 받는다. 없으면 null (자동 약도가 메인) */
 /** display: 하단 디스플레이 내용(일정·팜플렛)의 판. 바뀌면 GET /api/v1/display/content로 다시 받는다 */
 /** eco: 분리수거 성공률 판정 (하단 디스플레이 장면 ⑤ 나무). initial이면 숫자 없음. 예전 서버면 없다 */
+/** theme: 계절 꾸밈 (display.json의 theme, 지금은 'winter'만). 없거나 모르는 값이면 꾸밈 없음 (features/theme) */
 export interface VisitorState {
   server_utc: string; robots: VisitorRobot[]; operating: number; map: VisitorMap | null; guide?: string | null; display?: string | null
-  eco?: EcoView | null
+  eco?: EcoView | null; theme?: string | null
 }
 /** 나무 문구 상태 (3가지) */
 export type EcoTree = 'initial' | 'positive' | 'negative'

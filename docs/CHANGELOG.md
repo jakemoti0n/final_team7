@@ -8,6 +8,20 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-02 (99) 방문자 안내(/visitor)와 로봇 하단 디스플레이(/display)에 겨울(크리스마스) 꾸밈. display.json의 "theme": "winter" 한 줄로 켜고 끔. Bridge·Jetson signage 수정 없음
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build --force-recreate`
+- 클라우드는 볼륨의 `/data/display/display.json`이 따로 있으므로(처음 시작 때만 복사) 꾸밈을 켜려면 `"theme": "winter"`와 문구를 그 파일에 넣는다(`docker compose cp display.json dashboard:/data/display/display.json`)
+- 행사가 끝나면 `display.json`에서 `"theme"`을 지우고 문구를 되돌린다(`dashboard/guides/README.md`)
+
+**변경**
+- 서버: `display.json`에 선택 키 `theme`(`"winter"` 또는 `null`, 다른 값이면 잘못된 파일 → 마지막 정상본). `GET /api/v1/display/content`와 `GET /api/v1/visitor/state`에 `theme`(내용을 읽을 수 없으면 `null`). `/visitor`는 내용을 따로 받지 않으므로 상태로 알린다
+- 화면(`ui/src/features/theme/`): `[data-theme="winter"]`일 때만 따뜻한 크림색 바탕, 전구 줄(빨강·금색·흰색·연두, 은은하게 반짝임), 「L」에 산타 모자, 카드 위에 쌓인 눈, 내리는 눈(카드 뒤 층, 고정 시드). `/display`는 HUD 아래 전구 줄 24개·진행 점 줄의 눈 바닥·「지나갑니다」 금색 테두리·빨간 리본·종 아이콘, 팜플렛 장면에서는 전구 줄을 뺀다(위 72 px 약속). `/visitor`는 머리 띠 안에만 눈, 금색 인사 「즐거운 크리스마스 보내세요」. QR·글자를 가리지 않고, 상태 색은 그대로, 움직임 줄이기 설정이면 멈춤. `?demo&theme=winter`로 미리 보기
+- 내용(`guides/display/display.json`): `"theme": "winter"`, `message` 「메리 크리스마스! 쓰레기는 LIMBO에게 주세요.」, `eco.text.kicker` 「우리가 함께 꾸미는 크리스마스 트리」
+- 문서: PRD v0.3.12(FR-17, 개정 기록), `ui/DESIGN.md` 5·6절, `dashboard/README.md`(API·설정 표), `dashboard/guides/README.md`(켜고 끄기·되돌리기)
+- 시험: 서버 `test_display` 꾸밈 시험 추가(309 통과), 단위 `theme.test.ts` 2 추가(98), e2e `winter.spec.ts` 3 추가(디스플레이 데모 장식·QR이 가려지지 않음·종, 움직임 줄이기와 꾸밈 없음, 폰 방문자 화면), 기존 디스플레이·방문자 e2e에 서버 꾸밈 확인 추가(전체 58 통과, Chrome). 스크린샷 `dashboard/artifacts/display-winter-*.png`, `visitor-winter-390.png`
+
 ## 2026-12-02 (98) 분리수거 수거함을 로봇마다 하나씩으로. 하단 화면 나무는 모든 로봇의 합계, 수거함 비움은 로봇별. 화면(/display)·Bridge·signage 수정 없음
 
 **할 일**

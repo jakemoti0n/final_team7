@@ -3,6 +3,8 @@ import { visitorStatus, type EcoView, type VisitorRobot } from '../features/visi
 import { useDisplayData } from '../features/display/useDisplayData'
 import { QrCode } from '../features/display/QrCode'
 import { useDisplaySound } from '../features/display/useDisplaySound'
+import { pickTheme, type Theme } from '../features/theme/theme'
+import { BellIcon, Garland, SantaHat, Snowfall } from '../features/theme/WinterDecor'
 import {
   DEFAULT_TIMING, NO_PASSING, advance, demoEco, ecoText, localTime, locationText, locksRotation, passingStep, passingText, pickEvents, pickRobot,
   rotationPlan, secondsLeft, titleSize, topic, type DisplayContent, type DisplaySlide, type EcoPicture, type EcoWords, type Passing, type Rotation,
@@ -46,6 +48,8 @@ export function DisplayPage({ demo, robotId }: { demo: boolean; robotId: string 
   }, [])
 
   const robot = pickRobot(state, robotId)
+  // 계절 꾸밈: 서버와 끊겨도 마지막으로 받은 값을 그대로 (꾸밈이 깜빡이지 않게)
+  const theme = pickTheme(state?.theme, demo, location.search)
   const slides = content?.slides ?? []
   const timing = content?.timing ?? DEFAULT_TIMING
   const ecoOn = content?.eco?.enabled ?? true
@@ -89,8 +93,10 @@ export function DisplayPage({ demo, robotId }: { demo: boolean; robotId: string 
   const sceneKey = scene === 'slides' && slide ? `slides-${slide.url}` : scene
 
   return <div className="display-stage">
-    <div className="display-screen" style={{ transform: `translate(-50%, -50%) scale(${scale})` }} data-testid="display-screen" data-scene={scene}>
-      <Hud robot={robot} problem={problem} closed={closed} now={now} />
+    <div className="display-screen" style={{ transform: `translate(-50%, -50%) scale(${scale})` }} data-testid="display-screen" data-scene={scene} data-theme={theme ?? undefined}>
+      {/* 눈은 장면 카드 뒤 층 (QR·글자를 가리지 않는다) */}
+      {theme === 'winter' && <Snowfall count={36} seed={11} className="display-snow" />}
+      <Hud robot={robot} problem={problem} closed={closed} now={now} theme={theme} />
       <main className="display-body">
         <div key={sceneKey} className={`display-scene display-scene-${scene}`}>
           {scene === 'closed' && <section className="display-card display-closed" data-testid="display-closed">
@@ -100,7 +106,7 @@ export function DisplayPage({ demo, robotId }: { demo: boolean; robotId: string 
           {scene === 'eco' && <EcoScene eco={eco} words={content?.eco?.text} visitorUrl={visitorUrl} />}
         </div>
       </main>
-      {passingShown && !closed && <PassingOverlay robot={robot} />}
+      {passingShown && !closed && <PassingOverlay robot={robot} theme={theme} />}
       {sound.blocked && !closed && <div className="display-sound-hint" data-testid="display-sound-hint">화면을 한 번 누르면 안내 소리가 켜져요</div>}
       {!closed && plan.length > 1 && <footer className="display-dots" aria-hidden="true" data-testid="display-dots">
         {plan.map((_, i) => <i key={i} className={i === rotation.slot ? 'on' : undefined} />)}</footer>}
@@ -112,17 +118,19 @@ export function DisplayPage({ demo, robotId }: { demo: boolean; robotId: string 
   </div>
 }
 
-function Hud({ robot, problem, closed, now }: { robot: VisitorRobot | null; problem: boolean; closed: boolean; now: Date }) {
+function Hud({ robot, problem, closed, now, theme }: { robot: VisitorRobot | null; problem: boolean; closed: boolean; now: Date; theme: Theme | null }) {
   // 서버와 끊기면 로봇 상태를 모르므로 「연결 끊김」, 그래도 시계는 계속 간다
   const status = closed ? null : problem ? { label: '연결 끊김', tone: 'bad' } : robot ? visitorStatus[robot.status] : null
   return <header className="display-hud" data-testid="display-hud">
-    <div className="display-hud-brand"><span className="display-mark" aria-hidden="true">L</span><b>LIMBO 실시간 안내</b></div>
+    <div className="display-hud-brand"><span className="display-mark" aria-hidden="true">L{theme === 'winter' && <SantaHat className="display-hat" />}</span><b>LIMBO 실시간 안내</b></div>
     <div className="display-hud-status">
       {status && <><i className={`display-dot tone-${status.tone}`} aria-hidden="true" />
         {/* 서버와 끊긴 것은 로봇이 끊긴 것과 다르므로 로봇 이름을 붙이지 않는다 */}
         <span data-testid="display-hud-status">{robot && !problem ? `${robot.robot_id} ` : ''}{status.label}</span><span aria-hidden="true">·</span></>}
       <time data-testid="display-clock">{localTime(now)}</time>
     </div>
+    {/* HUD 아래로 늘어진 전구 줄. 팜플렛 장면에서는 그림을 더 가리지 않게 CSS로 뺀다 */}
+    {theme === 'winter' && <Garland count={24} className="display-garland" />}
   </header>
 }
 
@@ -199,13 +207,14 @@ function EcoScene({ eco, words, visitorUrl }: { eco: EcoView | null; words?: Par
   </div>
 }
 
-function PassingOverlay({ robot }: { robot: VisitorRobot | null }) {
+function PassingOverlay({ robot, theme }: { robot: VisitorRobot | null; theme: Theme | null }) {
   const text = passingText(robot)
   return <div className="display-passing" role="status" data-testid="display-passing">
     <div className="display-passing-card">
-      <svg className="display-passing-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" />
-      </svg>
+      {theme === 'winter' ? <BellIcon className="display-passing-icon" />
+        : <svg className="display-passing-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" />
+        </svg>}
       <h1>{text.title}</h1>
       <p data-testid="display-passing-detail">{text.detail}</p>
     </div>

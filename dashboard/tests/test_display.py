@@ -49,6 +49,7 @@ def test_validate_fills_defaults_and_sorts():
     assert view["schedule"][0] == dict(date=None, start="15:10", end=None, title="Q&A", place=None)
     assert validate({**GOOD, "timing": {"passing_s": 5}})["timing"]["passing_s"] == 5
     assert view["eco"] == {"enabled": True, "text": {}}
+    assert view["theme"] is None and validate({**GOOD, "theme": None})["theme"] is None
 
 
 def test_validate_eco_text():
@@ -84,6 +85,8 @@ def test_validate_eco_text():
     ({"eco": {"text": {"initial": None}}}, "eco.text.initial must be text"),
     ({"eco": {"text": {"kicker": "  "}}}, "eco.text.kicker must be"),
     ({"eco": {"text": {"negative": "줄\n바꿈"}}}, "control characters"),
+    ({"theme": "summer"}, "theme must be"),
+    ({"theme": True}, "theme must be"),
 ])
 def test_validate_rejects(change, message):
     with pytest.raises(DisplayError, match=message):
@@ -97,7 +100,7 @@ def test_content_and_slides(tmp_path):
         response = client.get("/api/v1/display/content")
         assert response.status_code == 200 and response.headers["cache-control"] == "no-cache"
         body = response.json()
-        assert set(body) == {"revision", "message", "schedule", "slides", "sound", "eco", "timing"} and body["sound"] is None
+        assert set(body) == {"revision", "message", "schedule", "slides", "sound", "eco", "timing", "theme"} and body["sound"] is None
         assert body["eco"] == {"enabled": True, "text": {}}
         assert [(s["file"], s["width"], s["height"], s["type"]) for s in body["slides"]] == [
             ("b.png", 1920, 1080, "image/png"), ("a.jpg", 1080, 1920, "image/jpeg")]
@@ -164,11 +167,31 @@ def test_not_configured_or_visitor_disabled(tmp_path):
             assert response.status_code == 404 and response.json()["error"]["code"] == "visitor_disabled", path
 
 
+def test_theme_reaches_both_screens(tmp_path):
+    """계절 꾸밈: /display는 내용으로, /visitor는 상태로 받는다. 지우면 다음 요청부터 꺼지고, 내용이 잘못되면 마지막 정상본의 꾸밈"""
+    write(tmp_path / "display", {**GOOD, "theme": "winter"})
+    with make(tmp_path) as client:
+        assert client.get("/api/v1/display/content").json()["theme"] == "winter"
+        assert client.get("/api/v1/visitor/state").json()["theme"] == "winter"
+        write(tmp_path / "display", {**GOOD, "theme": "snow"})
+        assert client.get("/api/v1/visitor/state").json()["theme"] == "winter"
+        write(tmp_path / "display", GOOD)
+        state = client.get("/api/v1/visitor/state").json()
+        assert state["theme"] is None and state["display"] == client.get("/api/v1/display/content").json()["revision"]
+    # 폴더를 정하지 않았거나 처음부터 잘못되면 꾸밈 없음
+    with make(tmp_path, folder=None) as client:
+        assert client.get("/api/v1/visitor/state").json()["theme"] is None
+    write(tmp_path / "broken", "{")
+    with make(tmp_path, folder="broken") as client:
+        assert client.get("/api/v1/visitor/state").json()["theme"] is None
+
+
 def test_default_content_in_the_repository_is_valid():
     from pathlib import Path
     folder = Path(__file__).resolve().parents[1] / "guides" / "display"
     view = validate(json.loads((folder / "display.json").read_text(encoding="utf-8")))
     assert view["schedule"] and all((folder / name).is_file() for name in view["slides"])
+    assert view["theme"] in (None, "winter")
     # 「지나갑니다」 소리: TTS로 만든 MP3 (림보가 지나갑니다. 길을 조금 비켜 주세요.)
     from server.display import sound_kind
     assert view["sound"] == "passing.mp3" and sound_kind((folder / "passing.mp3").read_bytes()) == "mp3"

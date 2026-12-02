@@ -16,7 +16,8 @@
                    "initial": "분리수거 결과를 모으는 중이에요", "positive": "분리수거를 잘하고 있어요!",
                    "negative": "분리수거가 잘 안 되고 있어요",
                    "negative_hint": "재활용할 수 있는 것은 재활용 칸, 나머지는 일반 칸에 넣어 주세요"}},   # hint만 null이면 줄 없음
-  "timing": {"location_s": 40, ...}                   # (선택) 장면 길이(초). 빠진 것은 기본값 (TIMING_DEFAULTS)
+  "timing": {"location_s": 40, ...},                  # (선택) 장면 길이(초). 빠진 것은 기본값 (TIMING_DEFAULTS)
+  "theme": "winter"                                   # (선택) /display·/visitor 계절 꾸밈. "winter"(크리스마스) 또는 null(없음, 기본)
 }
 """
 import hashlib
@@ -48,6 +49,8 @@ TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 # 회전 규칙 R (PRD v0.3.6): ① 40 s → ② 30 s → ① 40 s → ⑤ 나무 15 s → ③ 오늘 횟수 10 s, 신호 장면 ③ 10 s · ④ 8 s(같은 신호 60 s 쿨다운)
 TIMING_DEFAULTS = dict(location_s=40, slides_s=30, eco_s=15, count_s=10, trash_alert_s=10, passing_s=8, passing_cooldown_s=60)
 TIMING_MAX_S = 600
+# 계절 꾸밈 (ui/src/features/theme). 장식만 더하고 내용·순환은 그대로
+THEMES = ("winter",)
 
 
 class DisplayError(ValueError):
@@ -83,9 +86,9 @@ def validate(config):
     """display.json을 검사해 정리된 사본(빠진 선택 항목 채움, 일정은 날짜·시작 순)을 돌려준다"""
     if not isinstance(config, dict):
         raise _bad("display.json must be an object")
-    unknown = set(config) - {"version", "message", "schedule", "slides", "sound", "eco", "timing"}
+    unknown = set(config) - {"version", "message", "schedule", "slides", "sound", "eco", "timing", "theme"}
     if unknown or not {"version", "schedule"} <= set(config):
-        raise _bad("display.json needs version and schedule; optional: message, slides, sound, eco, timing")
+        raise _bad("display.json needs version and schedule; optional: message, slides, sound, eco, timing, theme")
     if config["version"] != VERSION:
         raise _bad(f"version must be {VERSION}")
     message = _text(config.get("message"), "message", MAX_MESSAGE, optional=True)
@@ -137,8 +140,12 @@ def validate(config):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 1 <= value <= TIMING_MAX_S:
             raise _bad(f"timing.{key} must be 1–{TIMING_MAX_S} seconds")
         merged[key] = value
+
+    theme = config.get("theme")
+    if theme is not None and theme not in THEMES:
+        raise _bad(f"theme must be null or one of: {', '.join(THEMES)}")
     return dict(message=message, schedule=schedule, slides=list(slides), sound=sound,
-                eco=dict(enabled=eco.get("enabled", True), text=eco_text), timing=merged)
+                eco=dict(enabled=eco.get("enabled", True), text=eco_text), timing=merged, theme=theme)
 
 
 def sound_kind(data):
@@ -226,7 +233,7 @@ class DisplayFolder:
             files[name] = data
             sound = dict(file=name, type=SOUND_TYPES[kind], url=f"/api/v1/display/sound/{name}?v={version}")
         view = dict(revision=digest.hexdigest(), message=config["message"], schedule=config["schedule"],
-                    slides=slides, sound=sound, eco=config["eco"], timing=config["timing"])
+                    slides=slides, sound=sound, eco=config["eco"], timing=config["timing"], theme=config["theme"])
         return view, files
 
     def view(self):

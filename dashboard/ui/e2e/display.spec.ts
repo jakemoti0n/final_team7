@@ -123,8 +123,9 @@ test('display shows the live robot from the server and survives losing the serve
     await expect(page.getByTestId('display-title')).toHaveText('행사장을 돌고 있어요')
     await expect(page.getByTestId('display-detail')).toHaveText('순찰 경로를 따라 가는 중')
     await expect(page.getByTestId('display-progress')).toHaveText(/1 \/ 2 지점/)
-    // 저장소의 기본 내용(display.json)을 서버에서 받았다
-    await expect(page.getByTestId('display-message')).toHaveText('쓰레기는 LIMBO에게 주세요.')
+    // 저장소의 기본 내용(display.json)을 서버에서 받았다. 겨울 꾸밈도 서버 값으로
+    await expect(page.getByTestId('display-message')).toHaveText('메리 크리스마스! 쓰레기는 LIMBO에게 주세요.')
+    await expect(screen(page)).toHaveAttribute('data-theme', 'winter')
     // 서버에서 받지 못하게 되면: HUD 「연결 끊김」, 위치는 확인할 수 없다고, 시계는 계속
     await page.route('**/api/v1/visitor/state', route => route.abort())
     await expect(page.getByTestId('display-hud-status')).toHaveText('연결 끊김', { timeout: 8000 })

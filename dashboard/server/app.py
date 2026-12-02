@@ -927,11 +927,11 @@ def create_app(settings=None, store=None, robot_token=None, users=None, eco_toke
         return dict(robot_id=robot.id, status=status, position=position, area=area,
                     next_area=next_area, progress=progress, moving=moving)
 
-    def display_revision():
+    def display_view():
         if display_folder is None:
             return None
         try:
-            return display_folder.view()["revision"]
+            return display_folder.view()
         except DisplayError:
             return None
 
@@ -944,6 +944,7 @@ def create_app(settings=None, store=None, robot_token=None, users=None, eco_toke
         public_guide = guide_file.public() if guide_file is not None else None
         areas = public_guide["areas"] if public_guide else []
         items = [visitor_robot(robot, home, areas) for robot in robots.values()]
+        display = display_view()
         body = dict(server_utc=base_store.utc(), robots=items,
                     operating=sum(item["status"] in ("patrolling", "paused", "idle") for item in items),
                     map=None if meta is None else dict(resolution=meta["resolution"], origin=meta["origin"],
@@ -953,7 +954,9 @@ def create_app(settings=None, store=None, robot_token=None, users=None, eco_toke
                     # 안내 약도는 바뀔 때만 따로 받게 판만 알려 준다 (없으면 null → 자동 약도가 메인)
                     guide=public_guide["revision"] if public_guide else None,
                     # 하단 디스플레이 내용(일정·팜플렛)도 같은 방식. 폴더가 없거나 읽을 수 없으면 null
-                    display=display_revision(),
+                    display=display["revision"] if display else None,
+                    # 계절 꾸밈 (display.json의 theme). /visitor는 내용을 따로 받지 않으므로 여기로 알려 준다
+                    theme=display["theme"] if display else None,
                     # 분리수거 성공률 판정 (장면 ⑤). initial이면 숫자 없음. 보낸 곳·시각은 내보내지 않는다
                     eco=eco.view())
         return JSONResponse(body, headers={"Cache-Control": "no-store"})

@@ -644,3 +644,65 @@ button.danger:hover:not(:disabled){background:var(--color-bad-bg)}
 .display-passing-card p{margin:24px 0 0;font-size:44px;line-height:1.35;color:var(--color-display-on-ink-muted)}
 .display-sound-hint{position:absolute;z-index:3;right:48px;top:84px;background:var(--color-surface);border:1px solid var(--color-border-strong);
   border-radius:999px;padding:6px 20px;font-size:22px;color:var(--color-text-muted)}
+
+/* ---- 겨울(크리스마스) 꾸밈: display.json "theme": "winter"일 때 /visitor·/display에만 (features/theme). ui/DESIGN.md §6
+   장식은 모두 누를 수 없고(pointer-events:none) QR·글자 위에 올라가지 않는다. 움직임은 transform·opacity만 (Jetson 키오스크도 가볍게) ---- */
+[data-theme="winter"]{--color-bg:var(--color-winter-bg)}
+.winter-snow,.winter-garland,.winter-hat{pointer-events:none}
+/* 내리는 눈: 부모가 --snow-h(떨어지는 거리)를 정한다. z-index -1이라 부모 바탕 위, 카드·글자 아래 */
+.winter-snow{position:absolute;inset:0;z-index:-1;overflow:hidden}
+.winter-snow i{position:absolute;top:0;width:calc(var(--flake) * var(--size));height:calc(var(--flake) * var(--size));border-radius:50%;
+  background:var(--flake-color);opacity:var(--flake-opacity,.9);will-change:transform;animation:winter-snow-fall linear infinite}
+@keyframes winter-snow-fall{from{transform:translate3d(0,calc(var(--flake) * -2),0)}to{transform:translate3d(var(--drift),var(--snow-h),0)}}
+/* 전구 줄: 칸마다 아래로 늘어진 전선 한 토막, 가운데 전구. 전구는 차례로 은은하게 반짝인다 */
+.winter-garland{position:absolute;left:0;right:0;display:grid}
+.winter-garland span{position:relative;height:var(--bulb-drop)}
+.winter-garland span::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--bulb-drop) * .55);
+  border:2px solid var(--color-winter-wire);border-top:0;border-radius:0 0 50% 50% / 0 0 100% 100%}
+.winter-garland i{position:absolute;left:50%;top:calc(var(--bulb-drop) * .5);width:var(--bulb-w);height:calc(var(--bulb-w) * 1.4);margin-left:calc(var(--bulb-w) / -2);
+  border-radius:50% 50% 50% 50% / 40% 40% 60% 60%;background:var(--color-winter-bulb-1);animation:winter-twinkle 2.4s ease-in-out infinite}
+.winter-garland i::before{content:"";position:absolute;left:25%;right:25%;top:calc(var(--bulb-w) * -.3);height:calc(var(--bulb-w) * .4);border-radius:2px;background:var(--color-winter-wire)}
+.winter-garland span:nth-child(4n+2) i{background:var(--color-winter-bulb-2);animation-delay:-.6s}
+.winter-garland span:nth-child(4n+3) i{background:var(--color-winter-bulb-3);animation-delay:-1.2s}
+.winter-garland span:nth-child(4n) i{background:var(--color-winter-bulb-4);animation-delay:-1.8s}
+@keyframes winter-twinkle{0%,100%{opacity:1}50%{opacity:.55}}
+/* 산타 모자: 브랜드 「L」 오른쪽 위에 비스듬히 */
+.winter-hat{position:absolute;width:var(--hat-w,95%);right:-44%;top:-38%;transform:rotate(18deg);overflow:visible}
+.winter-hat-cap{fill:var(--color-winter-red)}
+.winter-hat-fur{fill:var(--color-winter-snow);stroke:var(--color-winter-snow-edge);stroke-width:1}
+/* 쌓인 눈: 카드 위 가장자리를 따라 흰 물결. 카드 안 위쪽 여백(padding)에만 그린다 */
+[data-theme="winter"] .display-card:not(.display-mini-qr),[data-theme="winter"] .visitor-card{position:relative}
+[data-theme="winter"] .display-card::before,[data-theme="winter"] .visitor-card::before{content:"";position:absolute;left:0;right:0;top:0;height:var(--cap-h);
+  border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;pointer-events:none;background:var(--snow-cap) 0 0/100% 100% no-repeat}
+/* 흰 눈 + 아래 파란 그림자 (흰 카드 위에서도 눈 모양이 보이게). 색은 --color-winter-snow·--color-winter-snow-edge와 같게 */
+[data-theme="winter"]{--snow-cap:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 20' preserveAspectRatio='none'%3E%3Cpath transform='translate(0 3)' fill='%23b9cde3' d='M0 0h120v8c-6 0-8 6-14 6s-9-7-16-7-8 9-15 9-9-6-15-6-8 8-16 8-9-7-15-7-8 5-14 5-9-6-15-4z'/%3E%3Cpath fill='%23fff' d='M0 0h120v8c-6 0-8 6-14 6s-9-7-16-7-8 9-15 9-9-6-15-6-8 8-16 8-9-7-15-7-8 5-14 5-9-6-15-4z'/%3E%3C/svg%3E")}
+
+/* /display: 1920×1080 기준 크기 */
+.display-screen[data-theme="winter"]{--snow-h:1120px;--flake:14px;--flake-color:var(--color-winter-flake)}
+.display-screen[data-theme="winter"] .display-card{--cap-h:30px}
+.display-screen[data-theme="winter"] .display-mini-qr{--cap-h:16px}
+/* 아래 진행 점 줄에 쌓인 눈 바닥 (장면 카드 아래 층) */
+.display-screen[data-theme="winter"]::after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:0;height:56px;
+  background:var(--snow-cap) 0 0/100% 100% no-repeat;transform:scaleY(-1)}
+.display-mark{position:relative}
+[data-theme="winter"] .display-hud-brand{gap:34px}   /* 모자가 글자에 붙지 않게 */
+.display-garland{top:100%;--bulb-drop:34px;--bulb-w:18px}
+.display-garland span::before{border-width:3px}
+/* 팜플렛은 위 72 px(HUD)만 가린다는 약속이라 전구 줄을 뺀다 */
+.display-screen[data-scene="slides"] .display-garland{display:none}
+[data-theme="winter"] .display-passing-card{border-color:var(--color-winter-gold);box-shadow:inset 0 18px 0 var(--color-winter-red),var(--shadow-overlay);padding-top:80px}
+[data-theme="winter"] .display-passing-icon{fill:var(--color-winter-gold);stroke:none}
+
+/* /visitor: 진녹 머리 띠 안에 눈, 아래 가장자리에 전구 줄 */
+.visitor[data-theme="winter"] .visitor-head{position:relative;isolation:isolate;overflow:hidden;padding-bottom:36px;--snow-h:240px;--flake:5px;--flake-color:var(--color-winter-snow);--flake-opacity:.4}
+.visitor[data-theme="winter"] .visitor-card{--cap-h:16px}
+.visitor-head .brand-mark{position:relative}
+.visitor-hat{width:80%}
+.visitor[data-theme="winter"] .visitor-head .visitor-inner{gap:24px}
+.visitor-greeting{color:var(--color-winter-gold-text);font-weight:700;opacity:1!important}
+.visitor-garland{bottom:0;--bulb-drop:22px;--bulb-w:9px}
+
+@media(prefers-reduced-motion:reduce){
+  /* 눈은 멈춘 채 흩어져 있고, 전구는 켜진 채로 */
+  .winter-snow i{transform:translate3d(0,calc(var(--snow-h) * var(--top) * .9),0)}
+}
