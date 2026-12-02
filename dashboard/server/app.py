@@ -1066,28 +1066,33 @@ def create_app(settings=None, store=None, robot_token=None, users=None, eco_toke
 
     @app.get("/api/v1/eco")
     async def eco_status(request: Request):
-        """관제 화면용: 판정, 받고 있는지, 비운 뒤 건수, 마지막 비움 (로그인 필요)"""
+        """관제 화면용: 전체 합계 판정과 로봇별 수거함(받고 있는지, 비운 뒤 건수, 마지막 비움) (로그인 필요)"""
         if denied := require_user(request)[1]:
             return denied
         if not eco_enabled:
             return eco_off()
-        return JSONResponse(eco.status(), headers={"Cache-Control": "no-store"})
+        return JSONResponse(eco.status(list(robots)), headers={"Cache-Control": "no-store"})
 
     @app.post("/api/v1/eco/reset")
     async def eco_reset(request: Request):
-        """수거함 비움: 그 순간 Pi의 누적을 기준점으로 (PRD v0.3.10). Pi가 꺼져 있어도 된다"""
+        """?robot_id=의 수거함 비움: 그 순간 그 로봇 Pi의 누적을 기준점으로 (PRD v0.3.10~11). Pi가 꺼져 있어도 된다"""
         user, denied = require_user(request)
         if denied:
             return denied
         if not eco_enabled:
             return eco_off()
+        robot = request.query_params.get("robot_id")
+        if not robot:
+            return error(422, "invalid_robot_id", "Give the robot whose bin was emptied: ?robot_id=LIMBO-01")
         try:
-            status = eco.reset()
+            status = eco.reset(robot, list(robots))
+        except EcoError as exc:
+            return error(422, "invalid_robot_id", str(exc))
         except OSError:
             return error(503, "eco_state_unavailable", "Bin-emptied baseline cannot be saved")
-        since = status["since_reset"]
-        audit.info("recycling bin emptied by %s (%s)", who(user),
-                   "baseline set from the last counts" if since is not None else "baseline waits for the next counts")
+        row = next(r for r in status["robots"] if r["robot_id"] == robot)
+        audit.info("recycling bin of %s emptied by %s (%s)", robot, who(user),
+                   "baseline set from the last counts" if row["since_reset"] is not None else "baseline waits for the next counts")
         return status
 
     dist = ROOT / "ui" / "dist"

@@ -8,6 +8,21 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-02 (98) 분리수거 수거함을 로봇마다 하나씩으로. 하단 화면 나무는 모든 로봇의 합계, 수거함 비움은 로봇별. 화면(/display)·Bridge·signage 수정 없음
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build --force-recreate`. 97에서 남긴 `/data/eco_state.json`(로봇 하나짜리)은 기본 로봇(LIMBO-01)의 기준점으로 그대로 읽는다
+- Pi: 모두 같은 `ECO_TOKEN`, 본문에 자기 로봇의 `robot_id`(`schema_version` 2). 지시서 `relay_prog_pi/docs/`
+
+**변경**
+- 계약: `schema_version` 2 = 1 + `robot_id`(텔레메트리와 같은 규칙). 1은 기본 로봇의 값. 받는 로봇 수는 `max_robots`까지(넘으면 422)
+- 서버(`server/eco.py`): 로봇별 수거함 `EcoBin`(마지막 값·받은 시각·기준점), 기준점 파일은 `{version: 2, robots: {로봇: 기준점}}`(97 파일은 기본 로봇으로 읽음). 나무(`visitor/state`의 `eco`)는 600 s 안에 받았고 품질 ok·판정에 쓰는 방법인 로봇들의 「비운 뒤」 합계로 판정, 최소 건수도 합계에. 방법이 섞이면 `method` 뺌. 시계 경고·카운터 재시작 로그에 로봇 이름
+- API: `GET /api/v1/eco`가 `{eco: 합계, robots: [...], min_samples, saved}`(기본 로봇·텔레메트리로 알려진 로봇·보낸 로봇, 값이 없어도 줄), `POST /api/v1/eco/reset?robot_id=`(없거나 틀리면 422 `invalid_robot_id`, 감사 로그에 로봇)
+- 화면: 「분리수거 수거함」 카드 맨 위 「하단 화면 나무 · 모든 로봇 합계」 판정·이유, 아래 로봇별 줄(합계에 들어가는지와 이유, 비운 뒤 건수와 %, 마지막 수신·비움, 「<로봇> 수거함 비움」), 확인 창은 「다른 로봇의 수거함은 그대로」
+- `tools/send_eco.py`: `schema_version` 2로 보내고 `--robot`(기본 LIMBO-01)
+- 문서: PRD v0.3.11(계약 본문, 로봇별 수거함과 합계, FR-15·16, 열린 질문, 개정 기록), `dashboard/README.md`, `ui/DESIGN.md` §6, `docs/AWS_DEPLOY.md`, Pi 지시서(Claude Docs 원본과 `relay_prog_pi/docs/` 사본: `robot_id`, `schema_version` 2)
+- 시험: 서버 `test_eco` 재작성·추가(로봇 둘의 합계, 오래됨·품질·방법으로 빠짐, 방법 섞임, 한 로봇만 비움, 97 파일 읽기, 로봇 수 제한, 알려진 로봇 줄, robot_id 검사, 306 통과), 단위 재작성(96), e2e 「로봇 둘: 합계 32건 → 한 로봇만 비움 → 합계 20건 → 다시 32건, 줄면 422」(전체 55 통과, Chrome)
+
 ## 2026-12-02 (97) 수거함 비움을 Raspberry Pi가 아니라 서버가 기억한다. 관제 화면 「플릿 현황」에 「분리수거 수거함」 카드와 「수거함 비움」 버튼. Bridge·signage 수정 없음
 
 **할 일**

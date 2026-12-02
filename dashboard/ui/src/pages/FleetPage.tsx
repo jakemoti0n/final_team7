@@ -13,7 +13,7 @@ type Shown = Connection | 'unknown'
 /**
  * 플릿 현황: 서버가 아는 로봇 전체. 서버가 로봇마다 보내는 것은 연결 상태·마지막 수신·같은 지도 위 위치뿐이라
  * 그 밖의 값(배터리·적재량 등)은 그리지 않는다. 순찰 상태는 지금 선택한 로봇 것만 있다.
- * 아래 「분리수거 수거함」은 로봇과 상관없는 행사장 수거함(Raspberry Pi) 하나다. 데모에서는 그리지 않는다(서버 값).
+ * 아래 「분리수거 수거함」은 로봇마다 실린 수거함(Raspberry Pi)과, 하단 화면 나무가 쓰는 모든 로봇의 합계. 데모에서는 그리지 않는다(서버 값).
  */
 export function FleetPage({ data, delta, robotName, onSelect, onNavigate }: { data: RobotData; delta: number; robotName: string; onSelect: (robotId: string) => void; onNavigate: (page: PageKey) => void }) {
   const { demo, view, map } = data

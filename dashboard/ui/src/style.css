@@ -355,7 +355,13 @@ button.danger:hover:not(:disabled){background:var(--color-bad-bg)}
 .eco-body dt{min-width:72px;color:var(--color-text-muted)}
 .eco-body dd{margin:0;color:var(--color-text)}
 .eco-body p{margin:0}
-.eco-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.eco-total{display:flex;flex-direction:column;gap:4px}
+.eco-label{font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--color-text-muted)}
+.eco-bins{list-style:none;margin:0;padding:0;border-top:1px solid var(--color-border-subtle)}
+.eco-bins li{display:flex;flex-direction:column;gap:8px;padding:14px 0;border-bottom:1px solid var(--color-border-subtle)}
+.eco-bin-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.eco-bin-head strong{font-size:16px;color:var(--color-ink)}
+.eco-bins button{align-self:flex-start;font-size:13px;padding:7px 12px}
 @media(max-width:999px){.eco-row{grid-template-columns:1fr}}
 
 @media(max-width:1200px){

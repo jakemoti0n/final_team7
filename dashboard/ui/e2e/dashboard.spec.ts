@@ -370,40 +370,51 @@ test('fleet page opens another live robot on the control page', async ({ page, r
   await expect(page.getByTestId('patrol-state')).toContainText('일시정지')
 })
 
-test('fleet page recycling bin: counts since the bin was emptied, reset by the operator', async ({ page, request }) => {
-  // Pi는 카운터를 시작한 뒤 평생 누적을 보내고(window_start 고정), 서버가 비운 순간의 누적을 뺀다 (PRD v0.3.10)
+test('fleet page recycling bins: one per robot, the tree is their total, each bin is emptied on its own', async ({ page, request }) => {
+  // 로봇마다 수거함과 Pi가 한 대씩 (PRD v0.3.11). Pi는 카운터를 시작한 뒤 평생 누적을 보내고, 서버가 로봇별로 비운 순간의 누적을 뺀다
   const start = new Date(Date.now() - 3600_000).toISOString()
-  const body = (correct: number, total: number) => {
+  const other = 'LIMBO-E2E-B'
+  const body = (robot: string, correct: number, total: number, quality = 'ok') => {
     const now = new Date().toISOString()
-    return { schema_version: 1, observed_at: now, window_start: start, window_end: now, source: 'e2e', evaluation_method: 'ai_bin_inspection',
-      verified_correct_count: correct, verified_total_count: total, quality: 'ok' }
+    return { schema_version: 2, robot_id: robot, observed_at: now, window_start: start, window_end: now, source: 'e2e',
+      evaluation_method: 'ai_bin_inspection', verified_correct_count: correct, verified_total_count: total, quality }
   }
-  expect((await request.post('/api/v1/eco', { data: body(18, 20) })).ok()).toBe(true)
+  expect((await request.post('/api/v1/eco', { data: body('LIMBO-01', 18, 20) })).ok()).toBe(true)
+  expect((await request.post('/api/v1/eco', { data: body(other, 9, 12) })).ok()).toBe(true)
   await page.goto('/?page=fleet')
   const card = page.getByRole('region', { name: '분리수거 수거함' })
-  await expect(page.getByTestId('eco-judgement')).toHaveText('잘 되고 있음 · 성공률 90 % · 나무 4/4단계')
-  await expect(page.getByTestId('eco-counts')).toHaveText('확인 20건 중 맞음 18건')
+  const bin = (robot: string) => card.getByTestId('eco-bin').filter({ hasText: robot })
+  // 하단 화면 나무 = 합계 32건 중 27건 (84 %)
+  await expect(page.getByTestId('eco-judgement')).toHaveText('잘 되고 있음 · 성공률 84 % · 나무 3/4단계 · 합계 32건')
+  await expect(bin('LIMBO-01').getByTestId('eco-counts')).toHaveText('확인 20건 중 맞음 18건 (90 %)')
+  await expect(bin(other).getByTestId('eco-counts')).toHaveText('확인 12건 중 맞음 9건 (75 %)')
+  await expect(bin(other).getByTestId('eco-bin-state')).toHaveText('합계에 들어감')
   // 확인 창에서 취소하면 그대로
   page.once('dialog', dialog => void dialog.dismiss())
-  await card.getByRole('button', { name: '수거함 비움' }).click()
-  await expect(page.getByTestId('eco-counts')).toHaveText('확인 20건 중 맞음 18건')
+  await bin(other).getByRole('button', { name: `${other} 수거함 비움` }).click()
+  await expect(bin(other).getByTestId('eco-counts')).toHaveText('확인 12건 중 맞음 9건 (75 %)')
+  // 한 로봇의 수거함만 비운다
   let question = ''
   page.once('dialog', dialog => { question = dialog.message(); void dialog.accept() })
-  await card.getByRole('button', { name: '수거함 비움' }).click()
-  await expect(card.getByRole('status')).toHaveText('비웠습니다. 지금부터 0건으로 다시 셉니다.')
-  expect(question).toContain('지금까지 센 20건을 빼고')
-  await expect(page.getByTestId('eco-counts')).toHaveText('확인 0건 중 맞음 0건')
-  await expect(page.getByTestId('eco-judgement')).toHaveText('판정 전 · 비운 뒤 0건 (20건부터 판정)')
-  await expect(page.getByTestId('eco-reset-at')).not.toHaveText('기록 없음')
-  expect((await (await request.get('/api/v1/visitor/state')).json()).eco).toEqual({ state: 'initial' })   // 하단 화면은 빈 나무
-  // Pi가 계속 누적을 보내면 비운 뒤 30건 중 22건으로 판정 (화면은 5초마다 갱신)
-  expect((await request.post('/api/v1/eco', { data: body(40, 50) })).ok()).toBe(true)
-  await expect(page.getByTestId('eco-judgement')).toHaveText('개선 필요 · 성공률 73 % · 나무 2/4단계', { timeout: 8000 })
-  await expect(page.getByTestId('eco-counts')).toHaveText('확인 30건 중 맞음 22건')
+  await bin(other).getByRole('button', { name: `${other} 수거함 비움` }).click()
+  await expect(card.getByRole('status')).toHaveText(`${other} 수거함을 비웠습니다. 지금부터 0건으로 다시 셉니다.`)
+  expect(question).toContain(`${other}의 수거함을 비웠나요?`)
+  expect(question).toContain('지금까지 센 12건을 빼고')
+  await expect(bin(other).getByTestId('eco-counts')).toHaveText('확인 0건 중 맞음 0건')
+  await expect(bin(other).getByTestId('eco-reset-at')).not.toHaveText('기록 없음')
+  await expect(bin('LIMBO-01').getByTestId('eco-counts')).toHaveText('확인 20건 중 맞음 18건 (90 %)')
+  await expect(page.getByTestId('eco-judgement')).toHaveText('잘 되고 있음 · 성공률 90 % · 나무 4/4단계 · 합계 20건')
+  expect((await (await request.get('/api/v1/visitor/state')).json()).eco).toMatchObject({ correct: 18, total: 20 })   // 하단 화면도 합계
+  // 그 Pi가 계속 누적을 보내면 비운 뒤 12건 중 11건 → 합계 32건 중 29건 (90 %)
+  expect((await request.post('/api/v1/eco', { data: body(other, 20, 24) })).ok()).toBe(true)
+  await expect(bin(other).getByTestId('eco-counts')).toHaveText('확인 12건 중 맞음 11건 (91 %)', { timeout: 8000 })
+  await expect(page.getByTestId('eco-judgement')).toHaveText('잘 되고 있음 · 성공률 90 % · 나무 4/4단계 · 합계 32건')
   // 같은 window_start에서 누적이 줄면 서버가 거부하고 그대로
-  expect((await request.post('/api/v1/eco', { data: body(39, 50) })).status()).toBe(422)
+  expect((await request.post('/api/v1/eco', { data: body(other, 19, 24) })).status()).toBe(422)
   mkdirSync('../artifacts', { recursive: true })
   await card.screenshot({ path: '../artifacts/fleet-eco-card.png' })
+  // 뒤의 디스플레이 시험이 기본 로봇 값만으로 나무를 보게, 이 로봇은 합계에서 빠지게 둔다
+  expect((await request.post('/api/v1/eco', { data: body(other, 20, 24, 'camera_error') })).ok()).toBe(true)
 })
 
 test('live patrol termination sends a stop command; only Bridge-started nodes can be stopped', async ({ page, request }) => {

@@ -107,7 +107,9 @@ def test_clock_skew_warns_once(tmp_path, caplog):
 
 
 @pytest.mark.parametrize("change, message", [
-    ({"schema_version": 2}, "schema_version"),
+    ({"schema_version": 3}, "schema_version"),
+    ({"schema_version": 2}, "missing: robot_id"),
+    ({"schema_version": 2, "robot_id": "LIMBO 01"}, "robot_id must be"),
     ({"schema_version": True}, "schema_version"),
     ({"extra": 1}, "unknown: extra"),
     ({"observed_at": "2026-10-13 09:00"}, "ISO 8601"),
@@ -243,30 +245,86 @@ def test_display_eco_switch():
             validate_display({**base, "eco": bad})
 
 
-# ---- 수거함 비움 (PRD v0.3.10): Pi는 평생 누적, 서버가 비운 순간의 누적을 기준점으로 뺀다 ----
+# ---- 로봇별 수거함 (PRD v0.3.10~11): Pi는 평생 누적, 서버가 로봇별 기준점을 빼고 전체 합계로 판정 ----
 
 def status(client):
     return client.get("/api/v1/eco").json()
 
 
-def counts(correct, total):
-    return {**GOOD, "verified_correct_count": correct, "verified_total_count": total}
+def row(client, robot="LIMBO-01"):
+    return next(r for r in status(client)["robots"] if r["robot_id"] == robot)
 
 
-def test_reset_counts_from_baseline(tmp_path):
+def reset(client, robot="LIMBO-01", **kwargs):
+    return client.post(f"/api/v1/eco/reset?robot_id={robot}", **kwargs)
+
+
+def counts(correct, total, robot=None, start="2026-10-13T06:00:00+09:00"):
+    body = {**GOOD, "window_start": start, "verified_correct_count": correct, "verified_total_count": total}
+    return {**body, "schema_version": 2, "robot_id": robot} if robot else body
+
+
+def test_v2_robot_and_v1_default_robot_are_the_same_bin(tmp_path):
     client, _ = make(tmp_path)
     with client:
-        send(client, counts(18, 20))
-        before = status(client)
-        assert before["since_reset"] == {"correct": 18, "total": 20} and before["reset_at"] is None
-        assert before["receiving"] and before["last_received_at"] == "2026-10-13T00:00:00Z"
-        after = client.post("/api/v1/eco/reset").json()
-        assert after["since_reset"] == {"correct": 0, "total": 0} and after["reset_at"] == "2026-10-13T00:00:00Z"
-        assert after["eco"] == {"state": "initial"} and eco(client) == {"state": "initial"}   # 비운 직후는 20건 미만
-        response = send(client, counts(40, 50))   # 비운 뒤 30건 중 22건
-        assert response.json()["eco"] == dict(state="negative", level=2, rate_percent=73, correct=22, total=30,
-                                              method="ai_bin_inspection")
-        assert status(client)["since_reset"] == {"correct": 22, "total": 30}
+        send(client, counts(18, 20))                       # v1 = 기본 로봇 LIMBO-01
+        send(client, counts(19, 21, robot="LIMBO-01"))     # 같은 수거함의 누적
+        assert row(client)["since_reset"] == {"correct": 19, "total": 21}
+        assert [r["robot_id"] for r in status(client)["robots"]] == ["LIMBO-01"]
+
+
+def test_total_of_all_robots_is_the_tree(tmp_path):
+    client, _ = make(tmp_path)
+    with client:
+        send(client, counts(9, 12, robot="LIMBO-01"))
+        assert eco(client) == {"state": "initial"}         # 합계 12건 < 20건
+        response = send(client, counts(7, 10, robot="LIMBO-02"))
+        shown = dict(state="negative", level=2, rate_percent=72, correct=16, total=22, method="ai_bin_inspection")
+        assert response.json()["eco"] == shown and eco(client) == shown
+        rows = status(client)["robots"]
+        assert [(r["robot_id"], r["since_reset"], r["included"]) for r in rows] == [
+            ("LIMBO-01", {"correct": 9, "total": 12}, True), ("LIMBO-02", {"correct": 7, "total": 10}, True)]
+
+
+def test_total_leaves_out_stale_bad_and_unverified_robots(tmp_path):
+    client, clock = make(tmp_path)
+    with client:
+        send(client, counts(18, 20, robot="LIMBO-01"))
+        clock.now = 300
+        send(client, counts(5, 10, robot="LIMBO-02"))
+        assert eco(client)["total"] == 30
+        clock.now = 700            # LIMBO-01은 600 s 넘게 안 옴 → 합계에서 빠짐 (꺼진 Pi의 오래된 값이 나무를 붙잡지 않게)
+        assert not row(client)["receiving"] and not row(client)["included"]
+        assert row(client)["since_reset"] == {"correct": 18, "total": 20}   # 관제 화면에는 마지막 값이 남는다
+        assert eco(client) == {"state": "initial"}         # 남은 10건 < 20건
+        send(client, counts(18, 20, robot="LIMBO-01"))
+        send(client, {**counts(25, 30, robot="LIMBO-02"), "quality": "camera_error"})
+        assert eco(client)["total"] == 20 and not row(client, "LIMBO-02")["included"]
+        send(client, {**counts(25, 30, robot="LIMBO-02"), "evaluation_method": "model_prediction"})
+        assert eco(client)["total"] == 20
+
+
+def test_mixed_methods_hide_the_method(tmp_path):
+    client, _ = make(tmp_path)
+    with client:
+        send(client, counts(10, 10, robot="LIMBO-01"))
+        send(client, {**counts(10, 10, robot="LIMBO-02"), "evaluation_method": "human_audit"})
+        assert eco(client) == dict(state="positive", level=4, rate_percent=100, correct=20, total=20)
+
+
+def test_reset_one_robot_keeps_the_others(tmp_path):
+    client, _ = make(tmp_path)
+    with client:
+        send(client, counts(18, 20, robot="LIMBO-01"))
+        send(client, counts(8, 10, robot="LIMBO-02"))
+        assert eco(client)["total"] == 30
+        after = reset(client, "LIMBO-01").json()
+        rows = {r["robot_id"]: r for r in after["robots"]}
+        assert rows["LIMBO-01"]["since_reset"] == {"correct": 0, "total": 0} and rows["LIMBO-01"]["reset_at"] == "2026-10-13T00:00:00Z"
+        assert rows["LIMBO-02"]["since_reset"] == {"correct": 8, "total": 10} and rows["LIMBO-02"]["reset_at"] is None
+        assert after["eco"] == {"state": "initial"}        # 합계 10건
+        send(client, counts(40, 50, robot="LIMBO-01"))      # LIMBO-01은 비운 뒤 22/30
+        assert eco(client)["correct"] == 30 and eco(client)["total"] == 40
 
 
 def test_reset_while_sender_is_off(tmp_path):
@@ -275,8 +333,8 @@ def test_reset_while_sender_is_off(tmp_path):
     with client:
         send(client, counts(18, 20))
         clock.now = 3600
-        assert not status(client)["receiving"] and eco(client) == {"state": "initial"}
-        assert client.post("/api/v1/eco/reset").json()["since_reset"] == {"correct": 0, "total": 0}
+        assert not row(client)["receiving"] and eco(client) == {"state": "initial"}
+        assert reset(client).status_code == 200 and row(client)["since_reset"] == {"correct": 0, "total": 0}
         send(client, counts(38, 40))
         assert eco(client)["correct"] == 20 and eco(client)["total"] == 20
 
@@ -284,34 +342,52 @@ def test_reset_while_sender_is_off(tmp_path):
 def test_reset_before_any_counts_waits_for_the_next(tmp_path):
     client, _ = make(tmp_path)
     with client:
-        response = client.post("/api/v1/eco/reset").json()
-        assert response["reset_pending"] and response["since_reset"] is None
-        send(client, counts(18, 20))   # 이 누적이 기준점
-        assert status(client)["since_reset"] == {"correct": 0, "total": 0} and not status(client)["reset_pending"]
-        send(client, counts(40, 42))
+        reset(client, "LIMBO-02")                             # 아직 값을 보낸 적 없는 로봇도 비울 수 있다
+        first = row(client, "LIMBO-02")
+        assert first["reset_pending"] and first["since_reset"] is None
+        send(client, counts(18, 20, robot="LIMBO-02"))       # 이 누적이 기준점
+        assert row(client, "LIMBO-02")["since_reset"] == {"correct": 0, "total": 0}
+        assert not row(client, "LIMBO-02")["reset_pending"]
+        send(client, counts(40, 42, robot="LIMBO-02"))
         assert eco(client)["correct"] == 22 and eco(client)["total"] == 22
         # 셀 수 없는 묶음(null)만 받은 뒤 비워도 다음 숫자를 기다린다
-        send(client, {**counts(None, None), "quality": "camera_error"})
-        assert client.post("/api/v1/eco/reset").json()["reset_pending"]
-        send(client, counts(41, 43))
-        assert status(client)["since_reset"] == {"correct": 0, "total": 0}
+        send(client, {**counts(None, None, robot="LIMBO-02"), "quality": "camera_error"})
+        reset(client, "LIMBO-02")
+        assert row(client, "LIMBO-02")["reset_pending"]
+        send(client, counts(41, 43, robot="LIMBO-02"))
+        assert row(client, "LIMBO-02")["since_reset"] == {"correct": 0, "total": 0}
 
 
 def test_reset_survives_server_restart(tmp_path):
     path = tmp_path / "data" / "eco_state.json"
     client, _ = make(tmp_path, eco_state_file=str(path))
     with client:
-        send(client, counts(18, 20))
-        assert client.post("/api/v1/eco/reset").json()["saved"]
-    saved = json.loads(path.read_text())
-    assert saved["correct"] == 18 and saved["total"] == 20 and saved["reset_at"] == "2026-10-13T00:00:00Z"
+        send(client, counts(18, 20, robot="LIMBO-01"))
+        send(client, counts(5, 6, robot="LIMBO-02"))
+        assert reset(client, "LIMBO-01").json()["saved"]
+    saved = json.loads(path.read_text())["robots"]
+    assert saved["LIMBO-01"]["correct"] == 18 and saved["LIMBO-01"]["reset_at"] == "2026-10-13T00:00:00Z"
+    assert saved["LIMBO-02"]["correct"] == 0 and saved["LIMBO-02"]["reset_at"] is None
     client, _ = make(tmp_path, eco_state_file=str(path))
     with client:
-        assert status(client)["reset_at"] == "2026-10-13T00:00:00Z" and status(client)["since_reset"] is None
-        send(client, counts(40, 50))
+        assert row(client)["reset_at"] == "2026-10-13T00:00:00Z" and row(client)["since_reset"] is None
+        assert row(client, "LIMBO-02")["since_reset"] is None   # 파일에서 읽은 로봇도 줄이 있다
+        send(client, counts(40, 50, robot="LIMBO-01"))
         assert eco(client)["correct"] == 22 and eco(client)["total"] == 30
         # 재시작으로 직전 값을 잊어도 기준점보다 줄면 거부
-        assert send(client, counts(10, 15)).status_code == 422
+        assert send(client, counts(10, 15, robot="LIMBO-01")).status_code == 422
+
+
+def test_single_robot_state_file_is_read_as_the_default_robot(tmp_path):
+    # v0.3.10 서버가 남긴 파일 (로봇 하나, 맨 위에 epoch)
+    path = tmp_path / "eco_state.json"
+    path.write_text(json.dumps(dict(epoch="2026-10-12T21:00:00+00:00", correct=18, total=20,
+                                    reset_at="2026-10-12T23:00:00Z", pending=False)))
+    client, _ = make(tmp_path, eco_state_file=str(path))
+    with client:
+        assert row(client)["reset_at"] == "2026-10-12T23:00:00Z"
+        send(client, counts(40, 50))              # window_start 06:00+09:00 = 같은 카운터
+        assert eco(client)["correct"] == 22 and eco(client)["total"] == 30
 
 
 def test_counter_restart_drops_the_baseline(tmp_path, caplog):
@@ -319,11 +395,11 @@ def test_counter_restart_drops_the_baseline(tmp_path, caplog):
     client, _ = make(tmp_path)
     with client, caplog.at_level(logging.INFO):
         send(client, counts(18, 20))
-        client.post("/api/v1/eco/reset")
-        send(client, fresh(7, correct=19, total=20))
+        reset(client)
+        send(client, counts(19, 20, start="2026-10-13T07:00:00+09:00"))
         assert eco(client)["correct"] == 19 and eco(client)["total"] == 20
-        assert status(client)["reset_at"] == "2026-10-13T00:00:00Z"   # 마지막 비움 시각은 남는다
-        assert any("counter restarted" in r.message for r in caplog.records)
+        assert row(client)["reset_at"] == "2026-10-13T00:00:00Z"   # 마지막 비움 시각은 남는다
+        assert any("LIMBO-01 sender counter restarted" in r.message for r in caplog.records)
 
 
 @pytest.mark.parametrize("correct, total", [
@@ -335,10 +411,31 @@ def test_counts_going_backwards_rejected(tmp_path, correct, total):
     client, _ = make(tmp_path)
     with client:
         send(client, counts(18, 20))
+        send(client, counts(1, 1, robot="LIMBO-02"))          # 다른 로봇과는 따로 센다
         response = send(client, counts(correct, total))
         assert response.status_code == 422 and "backwards" in response.json()["error"]["message"]
-        assert eco(client)["correct"] == 18 and eco(client)["total"] == 20   # 마지막 정상 값 그대로
+        assert row(client)["since_reset"] == {"correct": 18, "total": 20}   # 마지막 정상 값 그대로
         assert send(client, counts(19, 21)).status_code == 200
+
+
+def test_robot_count_is_limited(tmp_path):
+    client, _ = make(tmp_path, max_robots=2)
+    with client:
+        assert send(client, counts(1, 1, robot="LIMBO-01")).status_code == 200
+        assert send(client, counts(1, 1, robot="LIMBO-02")).status_code == 200
+        response = send(client, counts(1, 1, robot="LIMBO-03"))
+        assert response.status_code == 422 and "max_robots" in response.json()["error"]["message"]
+
+
+def test_status_lists_known_robots_without_counts(tmp_path):
+    # 텔레메트리로 알려진 로봇은 Pi가 아직 안 보냈어도 줄이 있다 (비움 버튼을 누를 수 있게)
+    from tests.test_robots import telemetry
+    client, _ = make(tmp_path)
+    with client:
+        assert client.post("/api/v1/telemetry", json=telemetry("LIMBO-07", "7a7a7a7a-0000-4000-8000-000000000007")).status_code == 200
+        rows = status(client)["robots"]
+        assert [r["robot_id"] for r in rows] == ["LIMBO-01", "LIMBO-07"]
+        assert rows[1]["since_reset"] is None and rows[1]["last_received_at"] is None
 
 
 def test_bad_state_file_starts_without_baseline(tmp_path, caplog):
@@ -358,9 +455,16 @@ def test_reset_not_saved_keeps_baseline(tmp_path):
     client, _ = make(tmp_path, eco_state_file=str(blocker / "eco_state.json"))
     with client:
         send(client, counts(18, 20))
-        response = client.post("/api/v1/eco/reset")
+        response = reset(client)
         assert response.status_code == 503 and response.json()["error"]["code"] == "eco_state_unavailable"
-        assert status(client)["since_reset"] == {"correct": 18, "total": 20} and status(client)["reset_at"] is None
+        assert row(client)["since_reset"] == {"correct": 18, "total": 20} and row(client)["reset_at"] is None
+
+
+def test_reset_needs_a_valid_robot(tmp_path):
+    client, _ = make(tmp_path)
+    with client:
+        for response in (client.post("/api/v1/eco/reset"), reset(client, "LIMBO%2001")):
+            assert response.status_code == 422 and response.json()["error"]["code"] == "invalid_robot_id"
 
 
 def test_status_and_reset_need_login(tmp_path):
@@ -370,12 +474,12 @@ def test_status_and_reset_need_login(tmp_path):
     with client:
         send(client, counts(18, 20))
         assert client.get("/api/v1/eco").status_code == 401
-        assert client.post("/api/v1/eco/reset").status_code == 401
+        assert reset(client).status_code == 401
         assert eco(client)["total"] == 20   # 비우지 않았음
         # Pi 토큰으로는 비울 수 없다 (화면 로그인만)
-        assert client.post("/api/v1/eco/reset", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 401
+        assert reset(client, headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 401
         assert client.post("/api/v1/auth/login", json={"username": "admin", "password": "first-pass"}).status_code == 200
-        assert client.post("/api/v1/eco/reset", headers={"Origin": "https://evil.example"}).status_code == 403
-        assert client.post("/api/v1/eco/reset").status_code == 200
-        assert status(client)["since_reset"] == {"correct": 0, "total": 0}
+        assert reset(client, headers={"Origin": "https://evil.example"}).status_code == 403
+        assert reset(client).status_code == 200
+        assert row(client)["since_reset"] == {"correct": 0, "total": 0}
     users.close()
