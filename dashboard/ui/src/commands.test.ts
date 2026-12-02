@@ -71,9 +71,12 @@ it('mock isolation, patrol gating independent of speed, and reset', () => {
     first.setPatrol(patrol); first.request('resume'); expect(first.machine.current).toBeNull()
   }
   first.setPatrol('paused'); first.request('pause'); expect(first.machine.current).toBeNull() // 이미 일시정지면 잠김
-  first.setPatrol('patrolling'); first.request('pause'); vi.advanceTimersByTime(1600)
-  expect(first.current.snapshot?.motion.current?.linear_speed_mps).toBe(.25)
-  expect(first.machine.current?.result).toBe('success') // explicit event; speed did not change
+  first.setPatrol('patrolling'); first.request('pause'); vi.advanceTimersByTime(1500)
+  expect(first.machine.current?.result).toBe('pending')
+  expect(first.current.snapshot?.motion.current?.linear_speed_mps).toBeGreaterThan(0) // 응답 전엔 속도로 성공을 추정하지 않는다
+  vi.advanceTimersByTime(100)
+  expect(first.machine.current?.result).toBe('success') // explicit event
+  expect(first.current.snapshot?.motion.current?.linear_speed_mps).toBe(0) // 성공이 확인된 뒤에야 가상 로봇이 멈춘다
   expect(first.current.snapshot?.alerts).toHaveLength(1)
   expect(second.current.snapshot?.alerts).toHaveLength(0)
   first.reset('normal'); vi.advanceTimersByTime(10000)

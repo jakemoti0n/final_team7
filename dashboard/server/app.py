@@ -340,11 +340,13 @@ def create_app(settings=None, store=None, robot_token=None):
                 await websocket.close()
 
     dist = ROOT / "ui" / "dist"
-    if (dist / "assets").is_dir():
-        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+    for folder in ("assets", "fonts"):   # 빌드 산출물과 자체 호스팅 글꼴
+        if (dist / folder).is_dir():
+            app.mount(f"/{folder}", StaticFiles(directory=dist / folder), name=folder)
 
     @app.get("/")
     @app.get("/demo")
+    @app.get("/guest")   # 참가자용 QR 페이지 (화면 쪽에서 경로를 보고 가른다)
     async def ui():
         if not (dist / "index.html").exists():
             return error(503, "server_error", "Build dashboard/ui first; see README")
