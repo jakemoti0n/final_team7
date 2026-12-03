@@ -3,6 +3,7 @@ import { visitorStatus, type EcoView, type VisitorRobot } from '../features/visi
 import { useDisplayData } from '../features/display/useDisplayData'
 import { QrCode } from '../features/display/QrCode'
 import { useDisplaySound } from '../features/display/useDisplaySound'
+import { useServerTheme } from '../features/theme/useServerTheme'
 import { pickTheme, type Theme } from '../features/theme/theme'
 import { BellIcon, Garland, SantaHat, Snowfall } from '../features/theme/WinterDecor'
 import {
@@ -49,7 +50,8 @@ export function DisplayPage({ demo, robotId }: { demo: boolean; robotId: string 
 
   const robot = pickRobot(state, robotId)
   // 계절 꾸밈: 서버와 끊겨도 마지막으로 받은 값을 그대로 (꾸밈이 깜빡이지 않게)
-  const theme = pickTheme(state?.theme, demo, location.search)
+  const serverTheme = useServerTheme(demo)   // 데모도 꾸밈은 서버 설정을 따른다
+  const theme = pickTheme(state?.theme, demo, location.search, serverTheme)
   const slides = content?.slides ?? []
   const timing = content?.timing ?? DEFAULT_TIMING
   const ecoOn = content?.eco?.enabled ?? true

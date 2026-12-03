@@ -51,13 +51,24 @@ test('winter decorations hold still when the viewer asks for less motion, and ar
   const flake = page.getByTestId('winter-snow').locator('i').first()
   expect(await flake.evaluate(el => getComputedStyle(el).animationName)).toBe('none')
   expect(await page.getByTestId('winter-garland').locator('i').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none')
-  // 모르는 꾸밈 이름이나 꾸밈 없음이면 장식이 하나도 없다
-  for (const url of ['/display?demo', '/display?demo&theme=summer', '/visitor?demo']) {
+  // 모르는 꾸밈 이름이나 꾸밈 없음이면 장식이 하나도 없다 (데모 주소의 theme이 서버 설정보다 앞선다)
+  for (const url of ['/display?demo&theme=none', '/display?demo&theme=summer', '/visitor?demo&theme=none']) {
     await page.goto(url)
     await expect(page.getByTestId(url.startsWith('/display') ? 'display-hud' : 'visitor-count')).toBeVisible()
     await expect(page.locator('[data-theme]')).toHaveCount(0)
     for (const id of ['winter-garland', 'winter-hat', 'winter-snow']) await expect(page.getByTestId(id)).toHaveCount(0)
   }
+})
+
+test('demo screens follow the server setting: the repository display.json turns winter on', async ({ page, request }) => {
+  expect((await (await request.get('/api/v1/visitor/state')).json()).theme).toBe('winter')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/display?demo')
+  await expect(screen(page)).toHaveAttribute('data-theme', 'winter')
+  await expect(page.getByTestId('display-demo')).toBeVisible()          // 데이터는 그대로 가상
+  await page.goto('/visitor?demo')
+  await expect(page.locator('.visitor')).toHaveAttribute('data-theme', 'winter')
+  await expect(page.getByTestId('visitor-count')).toHaveText('LIMBO 2대 운행 중')
 })
 
 test('winter visitor page on a phone: snow and lights in the header, greeting, map and list untouched', async ({ page }) => {

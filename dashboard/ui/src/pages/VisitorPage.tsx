@@ -3,6 +3,7 @@ import { ageText, timeText } from '../format'
 import { useVisitorData } from '../features/visitor/useVisitorData'
 import { VisitorMap } from '../features/visitor/VisitorMap'
 import { GuideVisitorMap } from '../features/visitor/GuideVisitorMap'
+import { useServerTheme } from '../features/theme/useServerTheme'
 import { pickTheme } from '../features/theme/theme'
 import { Garland, SantaHat, Snowfall } from '../features/theme/WinterDecor'
 import { dashedCircle, operatingText, positionAge, visitorStatus, type VisitorRobot } from '../features/visitor/visitor'
@@ -19,7 +20,8 @@ export function VisitorPage({ demo }: { demo: boolean }) {
     return problem || r.position.stale ? `마지막 위치 · ${ageText(positionAge(r.position, since))}` : '지도에 표시 중'
   }
   // 계절 꾸밈 (display.json의 theme). 서버와 끊겨도 마지막으로 받은 값을 그대로
-  const winter = pickTheme(state?.theme, demo, location.search) === 'winter'
+  const serverTheme = useServerTheme(demo)   // 데모도 꾸밈은 서버 설정을 따른다
+  const winter = pickTheme(state?.theme, demo, location.search, serverTheme) === 'winter'
   return <div className="visitor" data-theme={winter ? 'winter' : undefined}>
     {demo && <div className="demo-banner">데모 데이터 · 실제 로봇 위치가 아닙니다</div>}
     <header className="visitor-head">

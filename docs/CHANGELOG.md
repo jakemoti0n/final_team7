@@ -8,6 +8,16 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-03 (100) 데모 화면(/display?demo, /visitor?demo)도 서버의 겨울 꾸밈 설정을 따른다. 로봇 데이터는 그대로 가상
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build --force-recreate`. `display.json`은 손대지 않아도 된다. 열려 있는 데모 화면은 한 번 새로 고침
+
+**변경**
+- 화면: 데모는 예전에는 주소의 `?theme=winter`만 봤다. 이제 `GET /api/v1/visitor/state`에서 `theme`만 받아(처음과 1분마다, `ui/src/features/theme/useServerTheme.ts`) 서버 설정을 따른다. 주소의 `?theme=winter`·`?theme=none`이 서버 설정보다 앞선다. 서버가 없거나 방문자 화면이 꺼져 있으면(404) 꾸밈 없음, 잠깐 못 받으면 마지막 값 유지. `pickTheme`에 서버 값 인자 추가
+- 문서: `ui/DESIGN.md` §6, `dashboard/guides/README.md`
+- 시험: 단위 `theme.test.ts` 기대값 추가(98 통과), e2e `winter.spec.ts`에 「데모도 서버 설정을 따른다」 추가·꾸밈 없음 확인은 `?theme=none`으로(전체 59 통과, Chrome)
+
 ## 2026-12-02 (99) 방문자 안내(/visitor)와 로봇 하단 디스플레이(/display)에 겨울(크리스마스) 꾸밈. display.json의 "theme": "winter" 한 줄로 켜고 끔. Bridge·Jetson signage 수정 없음
 
 **할 일**

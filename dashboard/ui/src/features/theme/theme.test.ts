@@ -7,8 +7,11 @@ describe('season theme', () => {
     expect(pickTheme(null, false, '?theme=winter')).toBeNull()          // 실제 화면은 주소로 켤 수 없다 (운영자가 display.json으로)
     expect(pickTheme('summer', false, '')).toBeNull()
     expect(pickTheme(undefined, false, '')).toBeNull()                   // 예전 서버
-    expect(pickTheme('winter', true, '?demo')).toBeNull()                // 데모는 주소만 본다
+    expect(pickTheme('winter', true, '?demo')).toBeNull()                // 데모 상태(가상)의 값은 보지 않는다
     expect(pickTheme(null, true, '?demo&theme=winter')).toBe('winter')
+    expect(pickTheme(null, true, '?demo', 'winter')).toBe('winter')      // 데모도 서버 설정을 따른다
+    expect(pickTheme(null, true, '?demo&theme=none', 'winter')).toBeNull() // 주소가 서버 설정보다 앞선다
+    expect(pickTheme(null, true, '?demo', 'summer')).toBeNull()
     expect(pickTheme(null, true, '?demo&theme=Winter')).toBeNull()
   })
 

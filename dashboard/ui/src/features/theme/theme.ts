@@ -1,14 +1,19 @@
 /**
  * 계절 꾸밈 (방문자 안내 /visitor, 로봇 하단 디스플레이 /display). 운영자가 display.json의 "theme"으로 켜고 끈다.
- * 서버는 GET /api/v1/visitor/state의 theme으로 알려 주고, 데모(?demo)는 서버가 없으므로 주소의 ?theme=winter로 미리 본다.
+ * 서버는 GET /api/v1/visitor/state의 theme으로 알려 준다. 데모(?demo)도 데이터는 가상이지만 꾸밈은 서버 설정을 따른다
+ * (useServerTheme). 데모 주소에 ?theme=winter / ?theme=none을 주면 서버 설정보다 앞선다 (미리 보기·끄고 보기).
  * 장식만 더하고 내용·순환·상태 색은 바꾸지 않는다 (ui/DESIGN.md §6 「겨울 꾸밈」).
  */
 export type Theme = 'winter'
 const THEMES: readonly string[] = ['winter']
 
-/** 지금 쓸 꾸밈. 모르는 값이면 꾸밈 없음 (예전·새 서버가 다른 이름을 보내도 화면이 깨지지 않게) */
-export function pickTheme(stateTheme: unknown, demo: boolean, search: string): Theme | null {
-  const value = demo ? new URLSearchParams(search).get('theme') : stateTheme
+/**
+ * 지금 쓸 꾸밈. 모르는 값이면 꾸밈 없음 (예전·새 서버가 다른 이름을 보내도 화면이 깨지지 않게).
+ * 실제 화면은 상태의 theme만 본다(주소로 켤 수 없다). 데모는 주소의 ?theme이 있으면 그것, 없으면 서버 설정(serverTheme)
+ */
+export function pickTheme(stateTheme: unknown, demo: boolean, search: string, serverTheme: unknown = null): Theme | null {
+  const asked = new URLSearchParams(search).get('theme')
+  const value = !demo ? stateTheme : asked !== null ? asked : serverTheme
   return typeof value === 'string' && THEMES.includes(value) ? value as Theme : null
 }
 
