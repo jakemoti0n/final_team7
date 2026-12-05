@@ -1,0 +1,42 @@
+{
+ "glass_color_4class": {
+  "max_abs_diff": 4.5299530029296875e-06,
+  "top1_match": true,
+  "ok": true
+ },
+ "pet_state": {
+  "max_abs_diff": 3.0994415283203125e-06,
+  "top1_match": true,
+  "ok": true
+ },
+ "plastic_state": {
+  "max_abs_diff": 2.86102294921875e-06,
+  "top1_match": true,
+  "ok": true
+ },
+ "vinyl_state": {
+  "max_abs_diff": 9.059906005859375e-06,
+  "top1_match": true,
+  "ok": true
+ },
+ "paper_state": {
+  "max_abs_diff": 1.9073486328125e-06,
+  "top1_match": true,
+  "ok": true
+ },
+ "cup_state": {
+  "max_abs_diff": 7.62939453125e-06,
+  "top1_match": true,
+  "ok": true
+ },
+ "foam_sort": {
+  "max_abs_diff": 4.5299530029296875e-06,
+  "top1_match": true,
+  "ok": true
+ },
+ "can_state": {
+  "max_abs_diff": 2.5033950805664062e-06,
+  "top1_match": true,
+  "ok": true
+ }
+}

@@ -1,0 +1,46 @@
+{
+  "model": "efficientnet_lite0.ra_in1k",
+  "head": "pet_state",
+  "num_classes": 4,
+  "classes": [
+    "clean",
+    "dirty",
+    "labeled",
+    "labeled_dirty"
+  ],
+  "class_to_idx": {
+    "clean": 0,
+    "dirty": 1,
+    "labeled": 2,
+    "labeled_dirty": 3
+  },
+  "data_root": "/root/type2/classifier2",
+  "image_size": 224,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "interpolation": "bicubic",
+  "train_transform": "resize_flip_rotate15_jitter_normalize_v1",
+  "val_transform": "resize_normalize_v1",
+  "jitter": "normal",
+  "epochs": 30,
+  "batch": 64,
+  "lr": 0.0003,
+  "patience": 5,
+  "seed": 42,
+  "train_samples": 32000,
+  "val_samples": 3200,
+  "optimizer": "AdamW",
+  "weight_decay": 0.01,
+  "scheduler": "CosineAnnealingLR",
+  "amp": true,
+  "torch_version": "2.13.0+cu126",
+  "timm_version": "1.0.30"
+}

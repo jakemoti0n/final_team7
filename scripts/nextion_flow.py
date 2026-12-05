@@ -7,7 +7,7 @@ try:
 except ImportError:
     serial = None
 
-PORT = os.environ.get("NEXTION_PORT", "/dev/ttyAMA2")
+PORT = os.environ.get("NEXTION_PORT", "/dev/ttyUSB0")
 BAUD = 9600
 
 # YOLO 0~10 -> Nextion 페이지. 0=부팅 1=첫화면 2=프로세싱 3=틀림.

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "*": "allow"
+  },
+  "agent": {
+    "codex-scout": {
+      "description": "Codex 탐색 워커. 읽기전용 탐색·요약, 병렬 가능. Luna High 이하.",
+      "mode": "subagent",
+      "model": "openai/gpt-6-luna"
+    },
+    "codex-builder": {
+      "description": "Codex 구현 워커. 명세 기반 구현·테스트·리팩토링만.",
+      "mode": "subagent",
+      "model": "openai/gpt-6.1-sol"
+    },
+    "codex-verifier": {
+      "description": "Codex 1차 검증 워커. 수정 없이 리포트만. Sol High.",
+      "mode": "subagent",
+      "model": "openai/gpt-6.1-sol"
+    },
+    "test-watchdog": {
+      "description": "테스트·배치 중단시 재시도 감시. 로그·재시도 횟수 보고.",
+      "mode": "subagent",
+      "model": "openai/gpt-6-luna"
+    }
+  }
+}

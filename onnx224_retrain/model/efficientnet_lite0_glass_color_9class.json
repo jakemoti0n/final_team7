@@ -1,0 +1,39 @@
+{
+ "head": "glass_color_9class",
+ "classes": [
+  "brown",
+  "brown_multi",
+  "green",
+  "green_multi",
+  "other",
+  "reuse",
+  "reuse_multi",
+  "white",
+  "white_multi"
+ ],
+ "class_to_idx": {
+  "brown": 0,
+  "brown_multi": 1,
+  "green": 2,
+  "green_multi": 3,
+  "other": 4,
+  "reuse": 5,
+  "reuse_multi": 6,
+  "white": 7,
+  "white_multi": 8
+ },
+ "image_size": 224,
+ "mean": [
+  0.485,
+  0.456,
+  0.406
+ ],
+ "std": [
+  0.229,
+  0.224,
+  0.225
+ ],
+ "interpolation": "bicubic",
+ "model": "efficientnet_lite0.ra_in1k",
+ "source": "runs_224_retrain best (224px)"
+}

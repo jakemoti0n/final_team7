@@ -1,0 +1,29 @@
+{
+ "head": "glass_color_4class",
+ "classes": [
+  "brown",
+  "green",
+  "other",
+  "white"
+ ],
+ "class_to_idx": {
+  "brown": 0,
+  "green": 1,
+  "other": 2,
+  "white": 3
+ },
+ "image_size": 224,
+ "mean": [
+  0.485,
+  0.456,
+  0.406
+ ],
+ "std": [
+  0.229,
+  0.224,
+  0.225
+ ],
+ "interpolation": "bicubic",
+ "model": "efficientnet_lite0.ra_in1k",
+ "source": "runs2 best (224px)"
+}

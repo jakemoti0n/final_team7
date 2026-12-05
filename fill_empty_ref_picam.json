@@ -1,0 +1,8 @@
+{
+  "dark": 1.0,
+  "smooth_full_min": 72.0,
+  "proxy_dark_max": null,
+  "note": "Pi캠 빈30/절반20/가득11 실측: smooth 72=가득↔절반 경계(절반최대71.1/가득76.6~89.7 4장), 어둠상한없음",
+  "dark_half": 19.1,
+  "dark_zero_max": 7.3
+}

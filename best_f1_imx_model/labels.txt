@@ -1,0 +1,11 @@
+paper
+carton
+cup
+can
+glass
+pet
+plastic
+vinyl
+foam
+battery
+general

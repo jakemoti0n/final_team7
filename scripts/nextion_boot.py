@@ -4,7 +4,7 @@
   /home/automaton/venv_onnx/bin/python /home/automaton/pipe/7_trigger/nextion_boot.py &
 
 완료 판정: /tmp/cam_status.json (camera_server 기동 마커) 최대 60초 대기.
- 포트: NEXTION_PORT env, 기본 /dev/ttyAMA2 (UART2, MEMO 2026-11-26 확정 배선).
+ 포트: NEXTION_PORT env, 기본 /dev/ttyUSB0 (UART2, MEMO 2026-11-26 확정 배선).
 """
 import os
 import sys
@@ -17,7 +17,7 @@ if __name__ == '__main__':
     if os.environ.get('NEXTION_PORT'):
         flow.PORT = os.environ['NEXTION_PORT']
     else:
-        flow.PORT = '/dev/ttyAMA2'
+        flow.PORT = '/dev/ttyUSB0'
     for _ in range(60):
         if os.path.exists('/tmp/cam_status.json'):
             break

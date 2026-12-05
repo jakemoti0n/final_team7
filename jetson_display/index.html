@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>재활용 분류 현황</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:sans-serif; background:#0d1117; color:#fff;
+         display:flex; flex-direction:column; align-items:center;
+         min-height:100vh; padding:24px; }
+  h1 { font-size:28px; margin-bottom:16px; }
+  #stage { display:flex; gap:16px; align-items:center; margin:12px 0; }
+  .card { border-radius:16px; padding:28px 40px; text-align:center;
+          min-width:220px; transition:background .3s; }
+  .card .icon { font-size:64px; }
+  .card .name { font-size:32px; font-weight:bold; margin-top:8px; }
+  .card .sub { font-size:18px; opacity:.8; margin-top:4px; }
+  #tree { margin-top:20px; text-align:center; }
+  #tree .t { font-size:96px; }
+  #tree .lvl { font-size:20px; color:#7ee787; margin-top:4px; }
+  #meta { margin-top:12px; color:#888; font-size:14px; }
+  /* 페이지별 파스텔 */
+  .p0 { background:#444; } .p1 { background:#333; } .p2 { background:#555; }
+  .p3 { background:#a33; } .p4 { background:#c93; } .p5 { background:#963; }
+  .p6 { background:#369; } .p7 { background:#396; } .p8 { background:#393; }
+  .p9 { background:#a6a; } .p10 { background:#aa3; } .p11 { background:#666; }
+</style>
+</head>
+<body>
+<h1>♻️ 재활용 분류 현황</h1>
+<div id="stage"><div class="card p1" id="card">
+  <div class="icon" id="icon">🗑️</div>
+  <div class="name" id="name">대기 중</div>
+  <div class="sub" id="sub">쓰레기를 넣어주세요</div>
+</div></div>
+<div id="tree"><div class="t" id="treeEmoji">🌱</div>
+<div class="lvl" id="treeLvl">새싹 (0건)</div></div>
+<div id="meta"><span id="seq"></span> · <span id="ts"></span></div>
+<script>
+const PAGES = {
+  0:{i:'⏳',n:'부팅 중',s:'잠시만요',c:'p0'},
+  1:{i:'🗑️',n:'대기 중',s:'쓰레기를 넣어주세요',c:'p1'},
+  2:{i:'⚙️',n:'분석 중',s:'AI가 보고 있어요',c:'p2'},
+  3:{i:'❓',n:'모르겠어요',s:'다시 넣어주세요',c:'p3'},
+  4:{i:'📰',n:'종이',s:'종이입니다',c:'p4'},
+  5:{i:'🥛',n:'종이팩',s:'우유팩입니다',c:'p5'},
+  6:{i:'🥤',n:'종이컵',s:'종이컵입니다',c:'p6'},
+  7:{i:'🍾',n:'유리',s:'유리병입니다',c:'p7'},
+  8:{i:'🍶',n:'페트',s:'페트병입니다',c:'p8'},
+  9:{i:'🧴',n:'플라스틱',s:'플라스틱입니다',c:'p9'},
+  10:{i:'🔋',n:'배터리',s:'배터리입니다',c:'p10'},
+  11:{i:'🗑️',n:'일반쓰레기',s:'일반쓰레기입니다',c:'p11'}
+};
+const TREES = ['🌱','🌿','🌳','🌳','🌲'];
+const LVLS = ['새싹','잎새','어린 나무','풍성한 나무','열매 맺는 나무'];
+let lastSeq = -1;
+async function poll(){
+  try{
+    const r = await fetch('/api/v1/display/current?since=' + lastSeq);
+    if(r.status === 200){
+      const j = await r.json();
+      if(j.seq !== undefined && j.seq !== lastSeq){
+        lastSeq = j.seq;
+        const p = PAGES[j.page] || PAGES[3];
+        document.getElementById('card').className = 'card ' + p.c;
+        document.getElementById('icon').textContent = p.i;
+        document.getElementById('name').textContent = p.n;
+        document.getElementById('sub').textContent = p.s + (j.label ? ' (' + j.label + ')' : '');
+        const t = Math.min(4, j.tree_stage || 0);
+        document.getElementById('treeEmoji').textContent = TREES[t];
+        document.getElementById('treeLvl').textContent = LVLS[t] + ' (' + (j.count || 0) + '건)';
+        document.getElementById('seq').textContent = 'seq ' + j.seq;
+        document.getElementById('ts').textContent = j.ts || '';
+      }
+    }
+  }catch(e){}
+}
+setInterval(poll, 2000); poll();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+[Unit]
+Description=General bin fill periodic capture (oneshot)
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/automaton/pipe/7_trigger
+ExecStart=/home/automaton/venv_onnx/bin/python /home/automaton/pipe/7_trigger/general_fill.py --once

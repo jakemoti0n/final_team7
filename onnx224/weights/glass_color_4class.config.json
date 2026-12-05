@@ -1,0 +1,40 @@
+{
+  "model": "efficientnet_lite0.ra_in1k",
+  "classes": [
+    "brown",
+    "green",
+    "other",
+    "white"
+  ],
+  "class_to_idx": {
+    "brown": 0,
+    "green": 1,
+    "other": 2,
+    "white": 3
+  },
+  "data_root": "/root/type2/classifier2/glass_color",
+  "image_size": 224,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "batch": 64,
+  "workers": 4,
+  "epochs": 30,
+  "patience": 5,
+  "lr": 0.0003,
+  "seed": 42,
+  "optimizer": "AdamW",
+  "weight_decay": 0.01,
+  "scheduler": "CosineAnnealingLR",
+  "torch_version": "2.13.0+cu126",
+  "timm_version": "1.0.30",
+  "train_samples": 12000,
+  "val_samples": 1200
+}

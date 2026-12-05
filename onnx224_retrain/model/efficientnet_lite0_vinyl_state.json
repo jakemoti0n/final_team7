@@ -1,0 +1,25 @@
+{
+ "head": "vinyl_state",
+ "classes": [
+  "clean",
+  "dirty"
+ ],
+ "class_to_idx": {
+  "clean": 0,
+  "dirty": 1
+ },
+ "image_size": 224,
+ "mean": [
+  0.485,
+  0.456,
+  0.406
+ ],
+ "std": [
+  0.229,
+  0.224,
+  0.225
+ ],
+ "interpolation": "bicubic",
+ "model": "efficientnet_lite0.ra_in1k",
+ "source": "runs_224_retrain best (224px)"
+}
