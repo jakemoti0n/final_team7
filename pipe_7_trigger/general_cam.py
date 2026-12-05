@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def main() -> int:
-    default_dir = Path.home() / "Desktop" / "nomal"
+    default_dir = Path.home() / "Desktop" / "normal"
     default_dir.mkdir(parents=True, exist_ok=True)
     from datetime import datetime
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
