@@ -80,6 +80,24 @@ Pi의 shipper가 **1분마다** 「재활용 통에 맞게 들어간 물건 수�
 - 글자 필드는 1\~64자, 출력 가능한 문자만. 건수는 `true`/`false`나 소수가 아닌 정수.
 - `quality`가 `ok`가 아니면 서버는 받되 「아직 모름」을 보인다. 카메라가 멈췄는데 예전 숫자로 나무가 계속 보이지 않게 하려는 것이다.
 
+### 재활용 통 채움 단계 (2026-12-05, `schema_version` 3)
+
+AI 카메라로 통이 얼마나 찼는지도 판정하면(`relay_prog_pi/scripts/fill_level.py`) `schema_version`을 `3`으로 하고 필드 하나를 더 보낸다. 관제 화면 로봇 줄과 하단 화면 장면 ⑤의 칸 3개에 보인다(PRD v0.3.13). 성공률·수거함 비움과는 따로다.
+
+```json
+"bin_fill": {"level": "filling", "smooth": 52.4, "measured_at": "2026-12-05T16:54:58+09:00"}
+```
+
+| 필드 | 채우는 법 |
+| --- | --- |
+| `level` | `"empty"`·`"filling"`·`"near_full"` 중 하나. `outbox/fill_state.json`의 `level` |
+| `smooth` | 판정에 쓴 지표(0~100) 또는 `null`. 같은 파일의 `smooth` |
+| `measured_at` | 그 단계를 판정한 시각(시간대 포함) 또는 `null`. `fill_state.json`을 고친 시각 |
+
+- 단계를 모르면(파일 없음·깨짐) `"bin_fill": null`. `bin_fill` 자체를 빼면 3에서는 422다.
+- 서버가 예전 판이면 3을 422로 거부한다(메시지에 `schema_version`). 그때는 같은 주기에 2(`bin_fill` 없이)로 다시 보내고 10분 뒤 3을 다시 시도한다. 그래야 서버를 먼저 올리지 않아도 성공률이 끊기지 않는다.
+- Pi의 `~/pipe/7_trigger/eco_shipper.py`가 이렇게 구현한다.
+
 ## 보내기와 응답
 
 - 주소: `https://<서버 도메인>/api/v1/eco` (도메인과 토큰은 대시보드 담당자가 따로 준다)

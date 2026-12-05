@@ -107,7 +107,7 @@ def test_clock_skew_warns_once(tmp_path, caplog):
 
 
 @pytest.mark.parametrize("change, message", [
-    ({"schema_version": 3}, "schema_version"),
+    ({"schema_version": 4}, "schema_version"),
     ({"schema_version": 2}, "missing: robot_id"),
     ({"schema_version": 2, "robot_id": "LIMBO 01"}, "robot_id must be"),
     ({"schema_version": True}, "schema_version"),
@@ -483,3 +483,87 @@ def test_status_and_reset_need_login(tmp_path):
         assert reset(client).status_code == 200
         assert row(client)["since_reset"] == {"correct": 0, "total": 0}
     users.close()
+
+
+# ---- 채움 단계 (PRD v0.3.13): schema_version 3의 bin_fill. 성공률·기준점과 따로, 지금 상태 ----
+
+FILL = {"level": "near_full", "smooth": 71.24, "measured_at": "2026-10-13T08:58:00+09:00"}
+
+
+def with_fill(fill=FILL, robot="LIMBO-01", **change):
+    return {**counts(18, 20, robot=robot), "schema_version": 3, "bin_fill": fill, **change}
+
+
+def bin_fill(client):
+    return client.get("/api/v1/visitor/state").json()["bin_fill"]
+
+
+def test_fill_goes_to_dashboard_and_display(tmp_path):
+    client, _ = make(tmp_path)
+    with client:
+        response = send(client, with_fill())
+        assert response.status_code == 200
+        assert response.json()["eco"]["state"] == "positive"          # 성공률 판정은 그대로
+        assert row(client)["bin_fill"] == {"level": "near_full", "smooth": 71.2, "measured_at": "2026-10-12T23:58:00Z"}
+        assert bin_fill(client) == {"LIMBO-01": "near_full"}           # 하단 화면에는 단계만
+        send(client, with_fill({**FILL, "level": "empty", "smooth": None, "measured_at": None}))
+        assert row(client)["bin_fill"] == {"level": "empty", "smooth": None, "measured_at": None}
+        assert bin_fill(client) == {"LIMBO-01": "empty"}
+
+
+def test_fill_unknown_without_v3_or_null(tmp_path):
+    client, _ = make(tmp_path)
+    with client:
+        assert bin_fill(client) == {}
+        send(client, counts(18, 20, robot="LIMBO-01"))                 # 예전 Pi (v2): 채움 모름
+        assert row(client)["bin_fill"] is None and bin_fill(client) == {}
+        send(client, with_fill(None, robot="LIMBO-02"))
+        assert row(client, "LIMBO-02")["bin_fill"] is None and bin_fill(client) == {}
+
+
+def test_fill_per_robot_and_hidden_when_stale_or_bad_quality(tmp_path):
+    client, clock = make(tmp_path)
+    with client:
+        send(client, with_fill(robot="LIMBO-01"))
+        send(client, with_fill({**FILL, "level": "filling"}, robot="LIMBO-02"))
+        assert bin_fill(client) == {"LIMBO-01": "near_full", "LIMBO-02": "filling"}
+        send(client, with_fill(robot="LIMBO-02", quality="camera_stale"))   # 카메라가 멈춤 → 하단 화면에서 뺌
+        assert bin_fill(client) == {"LIMBO-01": "near_full"}
+        clock.now = 700                                                # 600 s 넘게 안 옴 (Pi 꺼짐)
+        assert bin_fill(client) == {}
+        assert row(client)["bin_fill"]["level"] == "near_full"         # 관제 화면에는 마지막 값
+
+
+def test_fill_not_touched_by_bin_reset(tmp_path):
+    client, _ = make(tmp_path)
+    with client:
+        send(client, with_fill())
+        assert reset(client).status_code == 200
+        assert row(client)["since_reset"] == {"correct": 0, "total": 0}
+        assert row(client)["bin_fill"]["level"] == "near_full" and bin_fill(client) == {"LIMBO-01": "near_full"}
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"bin_fill": {**FILL, "level": "full"}}, "bin_fill.level"),
+    ({"bin_fill": {**FILL, "smooth": 100.5}}, "bin_fill.smooth"),
+    ({"bin_fill": {**FILL, "smooth": True}}, "bin_fill.smooth"),
+    ({"bin_fill": {**FILL, "smooth": "71"}}, "bin_fill.smooth"),
+    ({"bin_fill": {**FILL, "measured_at": "2026-10-13 08:58"}}, "bin_fill.measured_at"),
+    ({"bin_fill": {"level": "empty"}}, "bin_fill must be"),
+    ({"bin_fill": {**FILL, "extra": 1}}, "bin_fill must be"),
+    ({"bin_fill": "near_full"}, "bin_fill must be"),
+    ({"schema_version": 4}, "schema_version"),
+])
+def test_fill_validate_rejects(change, message):
+    with pytest.raises(EcoError, match=message):
+        validate(with_fill(**change))
+
+
+def test_fill_field_needs_v3(tmp_path):
+    client, _ = make(tmp_path)
+    with client:
+        no_fill = with_fill()
+        del no_fill["bin_fill"]
+        assert send(client, no_fill).status_code == 422                # v3인데 bin_fill 없음
+        assert send(client, {**with_fill(), "schema_version": 2}).status_code == 422   # v2에는 bin_fill 없음
+        assert row(client)["last_received_at"] is None

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../auth'
 import { ageText, timeText } from '../../format'
 import { Card } from '../../components/Card'
-import { binState, countsText, parseEcoStatus, resetErrorText, resetQuestion, totalText, type EcoBin, type EcoStatus } from './eco'
+import { binState, countsText, fillText, needsEmptying, parseEcoStatus, resetErrorText, resetQuestion, totalText, type EcoBin, type EcoStatus } from './eco'
 
 const POLL_MS = 5000
 
@@ -66,9 +66,10 @@ export function EcoCard() {
       <span className="eco-label">하단 화면 나무 · 모든 로봇 합계</span>
       <p className="eco-judgement" data-testid="eco-judgement">{status ? totalText(status) : '불러오는 중…'}</p>
     </div>
-    {status && <ul className="eco-bins" aria-label="로봇별 수거함">{status.robots.map(bin => <li key={bin.robot_id} data-testid="eco-bin">
+    {status && <ul className="eco-bins" aria-label="로봇별 수거함">{status.robots.map(bin => <li key={bin.robot_id} data-testid="eco-bin" className={needsEmptying(bin) ? 'eco-bin-full' : undefined}>
       <div className="eco-bin-head"><strong>{bin.robot_id}</strong><span className="muted" data-testid="eco-bin-state">{binState(bin)}</span></div>
       <dl>
+        <div><dt>채움</dt><dd data-testid="eco-fill">{fillText(bin)}{bin.bin_fill?.measured_at ? ` · ${timeText(bin.bin_fill.measured_at)} 판정` : ''}</dd></div>
         <div><dt>비운 뒤</dt><dd data-testid="eco-counts">{countsText(bin)}</dd></div>
         <div><dt>마지막 수신</dt><dd>{bin.last_received_at ? `${timeText(bin.last_received_at)} · ${ageText(bin.age_s)}` : '받은 적 없음'}</dd></div>
         <div><dt>마지막 비움</dt><dd data-testid="eco-reset-at">{bin.reset_at ? timeText(bin.reset_at) : '기록 없음'}</dd></div>

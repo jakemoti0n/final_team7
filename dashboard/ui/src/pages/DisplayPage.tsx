@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { visitorStatus, type EcoView, type VisitorRobot } from '../features/visitor/visitor'
+import { visitorStatus, type BinFillLevel, type EcoView, type VisitorRobot } from '../features/visitor/visitor'
 import { useDisplayData } from '../features/display/useDisplayData'
 import { QrCode } from '../features/display/QrCode'
 import { useDisplaySound } from '../features/display/useDisplaySound'
@@ -7,7 +7,7 @@ import { useServerTheme } from '../features/theme/useServerTheme'
 import { pickTheme, type Theme } from '../features/theme/theme'
 import { BellIcon, Garland, SantaHat, Snowfall } from '../features/theme/WinterDecor'
 import {
-  DEFAULT_TIMING, NO_PASSING, advance, demoEco, ecoText, localTime, locationText, locksRotation, passingStep, passingText, pickEvents, pickRobot,
+  DEFAULT_TIMING, NO_PASSING, advance, binFillGauge, demoBinFill, demoEco, ecoText, pickBinFill, localTime, locationText, locksRotation, passingStep, passingText, pickEvents, pickRobot,
   rotationPlan, secondsLeft, titleSize, topic, type DisplayContent, type DisplaySlide, type EcoPicture, type EcoWords, type Passing, type Rotation,
 } from '../features/display/display'
 
@@ -91,6 +91,8 @@ export function DisplayPage({ demo, robotId }: { demo: boolean; robotId: string 
   const visitorUrl = `${location.origin}/visitor`
   // 서버와 끊기면 판정이 오래됐으므로 숫자 없이 초기 나무. 데모는 바퀴마다 세 상태를 차례로
   const eco: EcoView | null = demo ? demoEco(rotation.round) : problem ? null : state?.eco ?? null
+  // 이 로봇의 재활용 수거함 채움 (모르면 칸을 숨김). 데모는 바퀴마다 세 단계를 차례로
+  const fill: BinFillLevel | null = demo ? demoBinFill(rotation.round) : pickBinFill(state, robot, Boolean(problem))
   // 같은 장면끼리(①→①)는 다시 그리지 않아 깜빡이지 않게, 다른 장면·다른 팜플렛으로 바뀔 때만 0.6 s 페이드
   const sceneKey = scene === 'slides' && slide ? `slides-${slide.url}` : scene
 
@@ -105,7 +107,7 @@ export function DisplayPage({ demo, robotId }: { demo: boolean; robotId: string 
             <h1>지금은 안내를 하지 않습니다</h1><p>행사 기간에만 LIMBO 위치를 안내합니다.</p></section>}
           {scene === 'location' && <LocationScene robot={robot} problem={problem} content={content} now={now} visitorUrl={visitorUrl} />}
           {scene === 'slides' && slide && <SlideScene slide={slide} index={slides.indexOf(slide)} total={slides.length} visitorUrl={visitorUrl} />}
-          {scene === 'eco' && <EcoScene eco={eco} words={content?.eco?.text} visitorUrl={visitorUrl} />}
+          {scene === 'eco' && <EcoScene eco={eco} fill={fill} words={content?.eco?.text} visitorUrl={visitorUrl} />}
         </div>
       </main>
       {passingShown && !closed && <PassingOverlay robot={robot} theme={theme} />}
@@ -194,9 +196,11 @@ function MiniQr({ visitorUrl }: { visitorUrl: string }) {
   </aside>
 }
 
-/** 장면 ⑤ 환경 피드백: 왼쪽 나무 그림, 오른쪽 문구, 오른쪽 아래 작은 QR. 그림 위에 글자를 얹지 않는다 */
-function EcoScene({ eco, words, visitorUrl }: { eco: EcoView | null; words?: Partial<EcoWords>; visitorUrl: string }) {
+/** 장면 ⑤ 환경 피드백: 왼쪽 나무 그림, 오른쪽 문구, 오른쪽 아래 작은 QR. 그림 위에 글자를 얹지 않는다.
+ *  문구 아래 왼쪽(QR 옆)에 이 로봇의 재활용 수거함 채움 칸 3개 (PRD v0.3.13, 모르면 없음) */
+function EcoScene({ eco, fill, words, visitorUrl }: { eco: EcoView | null; fill: BinFillLevel | null; words?: Partial<EcoWords>; visitorUrl: string }) {
   const text = ecoText(eco, words)
+  const gauge = binFillGauge(fill)
   return <div className="display-eco" data-testid="display-eco" data-tree={text.tree} data-picture={text.picture}>
     <img className="display-eco-tree" src={TREES[text.picture]} alt="" aria-hidden="true" />
     <section className="display-eco-text">
@@ -205,6 +209,16 @@ function EcoScene({ eco, words, visitorUrl }: { eco: EcoView | null; words?: Par
       {text.detail && <p className="display-eco-detail" data-testid="display-eco-detail">{text.detail}</p>}
       {text.hint && <p className="display-eco-hint" data-testid="display-eco-hint">{text.hint}</p>}
     </section>
+    {gauge && <section className="display-bin-fill" data-testid="display-bin-fill" data-level={fill} aria-label="재활용 통">
+      <div className="display-bin-fill-head">
+        <span className="display-bin-fill-name">재활용 통</span>
+        <span className="display-bin-fill-cells" aria-hidden="true">
+          {[0, 1, 2].map(i => <i key={i} className={i < gauge.cells ? 'on' : undefined} />)}
+        </span>
+      </div>
+      <div className="display-bin-fill-label" data-testid="display-bin-fill-label">{gauge.label}</div>
+      {gauge.note && <div className="display-bin-fill-note">{gauge.note}</div>}
+    </section>}
     <MiniQr visitorUrl={visitorUrl} />
   </div>
 }

@@ -413,6 +413,16 @@ test('fleet page recycling bins: one per robot, the tree is their total, each bi
   expect((await request.post('/api/v1/eco', { data: body(other, 19, 24) })).status()).toBe(422)
   mkdirSync('../artifacts', { recursive: true })
   await card.screenshot({ path: '../artifacts/fleet-eco-card.png' })
+  // 채움 단계 (schema_version 3, PRD v0.3.13): 예전 Pi(v2)는 모름, 거의 가득이면 그 줄을 눈에 띄게. 수거함 비움과 따로
+  await expect(bin(other).getByTestId('eco-fill')).toHaveText('모름 (Pi가 채움 단계를 보내지 않음)')
+  const measured = new Date().toISOString()
+  const fill = { ...body(other, 20, 24), schema_version: 3, bin_fill: { level: 'near_full', smooth: 71.2, measured_at: measured } }
+  expect((await request.post('/api/v1/eco', { data: fill })).ok()).toBe(true)
+  await expect(bin(other).getByTestId('eco-fill')).toHaveText(/^거의 가득 · 비울 때 · 지표 71\.2 · .+ 판정$/, { timeout: 8000 })
+  await expect(bin(other)).toHaveClass(/eco-bin-full/)
+  await expect(bin('LIMBO-01')).not.toHaveClass(/eco-bin-full/)
+  expect((await (await request.get('/api/v1/visitor/state')).json()).bin_fill).toMatchObject({ [other]: 'near_full' })
+  await card.screenshot({ path: '../artifacts/fleet-eco-card-fill.png' })
   // 뒤의 디스플레이 시험이 기본 로봇 값만으로 나무를 보게, 이 로봇은 합계에서 빠지게 둔다
   expect((await request.post('/api/v1/eco', { data: body(other, 20, 24, 'camera_error') })).ok()).toBe(true)
 })

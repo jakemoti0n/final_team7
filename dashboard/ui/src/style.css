@@ -362,6 +362,8 @@ button.danger:hover:not(:disabled){background:var(--color-bad-bg)}
 .eco-bin-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
 .eco-bin-head strong{font-size:16px;color:var(--color-ink)}
 .eco-bins button{align-self:flex-start;font-size:13px;padding:7px 12px}
+.eco-bins li.eco-bin-full{margin:0 -12px;padding:14px 12px;background:var(--color-warn-bg);border-radius:var(--radius-sm)}   /* 거의 가득: 그 로봇의 통을 비울 때 (관제 화면만) */
+.eco-bins li.eco-bin-full [data-testid="eco-fill"]{color:var(--color-warn-fg);font-weight:700}
 @media(max-width:999px){.eco-row{grid-template-columns:1fr}}
 
 @media(max-width:1200px){
@@ -621,6 +623,16 @@ button.danger:hover:not(:disabled){background:var(--color-bad-bg)}
 .display-eco-detail{margin:28px 0 0;font-size:40px;line-height:1.35;color:var(--color-text-muted);font-variant-numeric:tabular-nums}
 .display-eco-hint{margin:20px 0 0;font-size:40px;line-height:1.35;color:var(--color-ink)}
 .display-eco .display-mini-qr{bottom:16px}   /* 장면 몸통이 진행 점(40 px) 위에서 끝나므로, 화면에서는 ②와 같은 자리 */
+/* 장면 ⑤ 재활용 통 채움 칸 (PRD v0.3.13): 문구 칸 아래 왼쪽, QR 왼쪽(나무 1008 px 뒤 ~ QR 1540 px 앞). 경고색 없이 진녹 계열 */
+.display-bin-fill{position:absolute;left:1008px;bottom:16px;width:460px;padding:24px 28px;box-sizing:border-box;border-radius:16px;
+  border:1px solid var(--color-border-strong);background:var(--color-surface)}
+.display-bin-fill-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.display-bin-fill-name{font-size:40px;font-weight:700;color:var(--color-accent)}
+.display-bin-fill-cells{display:flex;gap:10px}
+.display-bin-fill-cells i{display:block;width:52px;height:44px;border-radius:8px;border:3px solid var(--color-accent);box-sizing:border-box}
+.display-bin-fill-cells i.on{background:var(--color-accent)}
+.display-bin-fill-label{margin-top:16px;font-size:48px;font-weight:900;line-height:1.2;color:var(--color-ink)}
+.display-bin-fill-note{margin-top:6px;font-size:40px;line-height:1.35;color:var(--color-text-muted)}
 
 .display-dots{position:relative;z-index:2;display:flex;justify-content:center;align-items:center;gap:10px}
 .display-dots i{width:40px;height:8px;border-radius:4px;background:var(--color-border-strong)}

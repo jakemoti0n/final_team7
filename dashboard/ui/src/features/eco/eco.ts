@@ -3,9 +3,13 @@
  * 서버: GET /api/v1/eco (전체 합계 + 로봇별 수거함), POST /api/v1/eco/reset?robot_id= (그 로봇의 수거함 비움).
  * 근거: PRD 하단 디스플레이 v0.3.10~11. 로봇마다 수거함과 Pi가 한 대씩 있고, 하단 화면 나무는 모든 로봇의 합계다.
  * Pi는 평생 누적을 보내고 서버가 비운 순간의 누적을 로봇별 기준점으로 빼므로, Pi가 꺼져 있어도 비울 수 있다.
+ * 채움 단계(bin_fill, PRD v0.3.13)는 성공률과 따로인 지금 상태. 수거함 비움과 상관없다.
  */
+import { BIN_FILL_LEVELS, type BinFillLevel } from '../visitor/visitor'
 export type EcoJudgement = { state: 'initial' | 'positive' | 'negative'; level?: number; rate_percent?: number; correct?: number; total?: number }
 export type EcoCounts = { correct: number; total: number }
+/** level: 3단계, smooth: Pi가 판정에 쓴 지표(%), measured_at: Pi가 그 단계를 판정한 시각(UTC). 예전 Pi면 null */
+export type BinFill = { level: BinFillLevel; smooth: number | null; measured_at: string | null }
 export type EcoBin = {
   robot_id: string
   receiving: boolean
@@ -17,6 +21,7 @@ export type EcoBin = {
   since_reset: EcoCounts | null
   reset_at: string | null
   reset_pending: boolean
+  bin_fill: BinFill | null
 }
 export type EcoStatus = { eco: EcoJudgement; robots: EcoBin[]; min_samples: number; saved: boolean }
 
@@ -31,7 +36,10 @@ function parseBin(value: unknown): EcoBin | null {
   if (typeof v.receiving !== 'boolean' || typeof v.included !== 'boolean' || typeof v.reset_pending !== 'boolean') return null
   if (!text(v.last_received_at) || !text(v.reset_at) || !text(v.quality) || !text(v.method)) return null
   if (!(v.age_s === null || (typeof v.age_s === 'number' && v.age_s >= 0))) return null
-  return v as EcoBin
+  const fill = (v.bin_fill ?? null) as Partial<BinFill> | null   // 예전 서버면 없다 → 모름
+  if (fill !== null && !(typeof fill === 'object' && BIN_FILL_LEVELS.includes(fill.level as BinFillLevel)
+    && (fill.smooth === null || (typeof fill.smooth === 'number' && Number.isFinite(fill.smooth))) && text(fill.measured_at))) return null
+  return { ...v, bin_fill: fill } as EcoBin
 }
 
 /** 서버 응답을 검사. 모양이 다르면 null (화면은 「읽을 수 없음」) */
@@ -73,6 +81,20 @@ export function countsText(r: EcoBin): string {
   if (!r.since_reset) return r.reset_pending ? '—' : '받은 값 없음'
   const { correct, total } = r.since_reset
   return `확인 ${total}건 중 맞음 ${correct}건${total ? ` (${Math.floor(100 * correct / total)} %)` : ''}`
+}
+
+const FILL_LABEL: Record<BinFillLevel, string> = { empty: '비어 있음', filling: '차는 중', near_full: '거의 가득 · 비울 때' }
+
+/** 채움 단계 한 줄 (판정 시각은 화면이 붙인다). 최근에 받지 못했으면 마지막 값임을 밝힌다 */
+export function fillText(r: EcoBin): string {
+  if (!r.bin_fill) return r.last_received_at ? '모름 (Pi가 채움 단계를 보내지 않음)' : '받은 값 없음'
+  const { level, smooth } = r.bin_fill
+  return `${FILL_LABEL[level]}${smooth === null ? '' : ` · 지표 ${smooth.toFixed(1)}`}${r.receiving ? '' : ' · 마지막 값'}`
+}
+
+/** 비울 때가 됐는가 (카드에서 그 줄을 눈에 띄게) */
+export function needsEmptying(r: EcoBin): boolean {
+  return r.receiving && r.bin_fill?.level === 'near_full'
 }
 
 export function resetQuestion(r: EcoBin): string {

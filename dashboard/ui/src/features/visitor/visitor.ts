@@ -18,10 +18,14 @@ export interface VisitorMap { resolution: number; origin: number[]; width: numbe
 /** display: 하단 디스플레이 내용(일정·팜플렛)의 판. 바뀌면 GET /api/v1/display/content로 다시 받는다 */
 /** eco: 분리수거 성공률 판정 (하단 디스플레이 장면 ⑤ 나무). initial이면 숫자 없음. 예전 서버면 없다 */
 /** theme: 계절 꾸밈 (display.json의 theme, 지금은 'winter'만). 없거나 모르는 값이면 꾸밈 없음 (features/theme) */
+/** bin_fill: 로봇별 재활용 수거함 채움 단계 (장면 ⑤ 작은 칸). 최근에 받은 로봇만 있다. 예전 서버면 없다 */
 export interface VisitorState {
   server_utc: string; robots: VisitorRobot[]; operating: number; map: VisitorMap | null; guide?: string | null; display?: string | null
-  eco?: EcoView | null; theme?: string | null
+  eco?: EcoView | null; theme?: string | null; bin_fill?: Record<string, BinFillLevel> | null
 }
+/** 수거함 채움 3단계 (Raspberry Pi가 AI 카메라 사진으로 판정, relay_prog_pi/scripts/fill_level.py) */
+export type BinFillLevel = 'empty' | 'filling' | 'near_full'
+export const BIN_FILL_LEVELS: readonly BinFillLevel[] = ['empty', 'filling', 'near_full']
 /** 나무 문구 상태 (3가지) */
 export type EcoTree = 'initial' | 'positive' | 'negative'
 /** 나무 그림 단계 (판정이 났을 때 1~4, 장식·선물이 늘어남). 1·2는 negative, 3·4는 positive */
@@ -64,6 +68,9 @@ export function parseVisitorState(value: unknown): VisitorState | null {
   if (m !== null && (!m || !(m.resolution > 0) || !Array.isArray(m.origin) || m.origin.length < 2 || !(m.width > 0) || !(m.height > 0))) return null
   // 성공률이 이상하면 그것만 버린다 (위치 안내는 계속). 판정이 있는데 숫자가 빠졌거나 맞지 않아도 버림
   if (v.eco != null && !validEco(v.eco)) v.eco = null
+  // 채움 단계도 이상하면 그것만 버린다 (작은 칸을 숨김)
+  const fill = v.bin_fill
+  if (fill != null && (typeof fill !== 'object' || Array.isArray(fill) || !Object.values(fill).every(l => BIN_FILL_LEVELS.includes(l)))) v.bin_fill = null
   return v
 }
 

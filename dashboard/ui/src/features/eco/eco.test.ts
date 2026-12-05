@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { binState, countsText, parseEcoStatus, resetErrorText, resetQuestion, totalText, type EcoBin, type EcoStatus } from './eco'
+import { binState, countsText, fillText, needsEmptying, parseEcoStatus, resetErrorText, resetQuestion, totalText, type EcoBin, type EcoStatus } from './eco'
 
 const bin: EcoBin = {
   robot_id: 'LIMBO-01', receiving: true, included: true, last_received_at: '2026-12-02T05:00:00Z', age_s: 12, quality: 'ok',
   method: 'ai_bin_inspection', since_reset: { correct: 3, total: 5 }, reset_at: '2026-12-02T01:00:00Z', reset_pending: false,
+  bin_fill: { level: 'filling', smooth: 52.4, measured_at: '2026-12-02T04:58:00Z' },
 }
 const base: EcoStatus = { eco: { state: 'initial' }, robots: [bin, { ...bin, robot_id: 'LIMBO-02', since_reset: { correct: 6, total: 8 } }], min_samples: 20, saved: true }
 
@@ -19,6 +20,12 @@ describe('분리수거 수거함 카드 (로봇별 수거함, 나무는 합계)'
     expect(parseEcoStatus({ ...base, robots: [{ ...bin, since_reset: { correct: 6, total: 5 } }] })).toBeNull()
     expect(parseEcoStatus({ ...base, robots: [{ ...bin, robot_id: '' }] })).toBeNull()
     expect(parseEcoStatus({ ...base, robots: [{ ...bin, included: 'yes' }] })).toBeNull()
+    // 채움 단계: 예전 서버(없음)는 모름, 모양이 틀리면 거부
+    const { bin_fill: _, ...old } = bin
+    expect(parseEcoStatus({ ...base, robots: [old] })?.robots[0].bin_fill).toBeNull()
+    expect(parseEcoStatus({ ...base, robots: [{ ...bin, bin_fill: { level: 'empty', smooth: null, measured_at: null } }] })).not.toBeNull()
+    expect(parseEcoStatus({ ...base, robots: [{ ...bin, bin_fill: { level: 'full', smooth: 1, measured_at: null } }] })).toBeNull()
+    expect(parseEcoStatus({ ...base, robots: [{ ...bin, bin_fill: { level: 'empty', smooth: '1', measured_at: null } }] })).toBeNull()
   })
 
   it('합계가 판정되면 성공률·단계·합계 건수', () => {
@@ -58,5 +65,23 @@ describe('분리수거 수거함 카드 (로봇별 수거함, 나무는 합계)'
     expect(resetErrorText('eco_state_unavailable', 503)).toContain('저장하지 못했습니다')
     expect(resetErrorText('invalid_robot_id', 422)).toContain('max_robots')
     expect(resetErrorText(undefined, 500)).toBe('수거함 비움을 하지 못했습니다 (500).')
+  })
+})
+
+describe('수거함 채움 단계 (PRD v0.3.13, 수거함 비움과 따로)', () => {
+  it('단계와 지표, 오래된 값은 마지막 값이라고', () => {
+    expect(fillText(bin)).toBe('차는 중 · 지표 52.4')
+    expect(fillText({ ...bin, bin_fill: { level: 'near_full', smooth: 71, measured_at: null } })).toBe('거의 가득 · 비울 때 · 지표 71.0')
+    expect(fillText({ ...bin, bin_fill: { level: 'empty', smooth: null, measured_at: null } })).toBe('비어 있음')
+    expect(fillText({ ...bin, receiving: false })).toBe('차는 중 · 지표 52.4 · 마지막 값')
+    expect(fillText({ ...bin, bin_fill: null })).toBe('모름 (Pi가 채움 단계를 보내지 않음)')
+    expect(fillText({ ...bin, bin_fill: null, last_received_at: null })).toBe('받은 값 없음')
+  })
+
+  it('거의 가득이고 지금 받고 있을 때만 비울 때로 표시', () => {
+    const full = { ...bin, bin_fill: { level: 'near_full', smooth: 71, measured_at: null } } as const
+    expect(needsEmptying(full)).toBe(true)
+    expect(needsEmptying({ ...full, receiving: false })).toBe(false)
+    expect(needsEmptying(bin)).toBe(false)
   })
 })

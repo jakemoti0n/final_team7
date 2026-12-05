@@ -1,6 +1,6 @@
 // 로봇 하단 디스플레이(/display)의 데이터와 규칙. 화면 없이 시험할 수 있게 순수 함수로 둔다.
 // 근거: signage/docs/PRD_로봇_하단_디스플레이_v0.3.md (장면 ①-Q1·②-A·④-A·⑤ 나무, 회전 규칙 R)
-import { visitorStatus, type EcoLevel, type EcoTree, type EcoView, type VisitorRobot, type VisitorState } from '../visitor/visitor'
+import { visitorStatus, type BinFillLevel, type EcoLevel, type EcoTree, type EcoView, type VisitorRobot, type VisitorState } from '../visitor/visitor'
 
 // ---- 서버 GET /api/v1/display/content (dashboard/server/display.py) ----
 export interface DisplayEvent { date: string | null; start: string; end: string | null; title: string; place: string | null }
@@ -292,6 +292,27 @@ const DEMO_ECO: EcoView[] = [
 ]
 export function demoEco(round: number): EcoView {
   return DEMO_ECO[round % DEMO_ECO.length]
+}
+
+// ---- 장면 ⑤ 작은 칸: 이 로봇의 재활용 수거함 채움 3단계 (PRD v0.3.13) ----
+export interface BinFillGauge { cells: number; label: string; note: string | null }
+/** 칸 3개 중 채울 수와 문구. 거의 가득도 탓하지 않고 다음 일을 알린다(곧 비움). 모르면 null → 칸을 숨긴다 */
+export function binFillGauge(level: BinFillLevel | null | undefined): BinFillGauge | null {
+  if (level === 'empty') return { cells: 0, label: '비어 있어요', note: null }
+  if (level === 'filling') return { cells: 2, label: '차는 중이에요', note: null }
+  if (level === 'near_full') return { cells: 3, label: '거의 찼어요', note: '곧 비울게요' }
+  return null
+}
+
+/** 이 하단 화면 로봇의 채움 단계. 서버와 끊겼거나 로봇을 모르면 null */
+export function pickBinFill(state: VisitorState | null, robot: VisitorRobot | null, problem: boolean): BinFillLevel | null {
+  if (problem || !robot) return null
+  return state?.bin_fill?.[robot.robot_id] ?? null
+}
+
+/** 데모 칸: 바퀴마다 비어 있음 → 차는 중 → 거의 찼음 */
+export function demoBinFill(round: number): BinFillLevel {
+  return (['empty', 'filling', 'near_full'] as const)[round % 3]
 }
 
 // ---- 데모 (/display?demo): 서버 없이 ----

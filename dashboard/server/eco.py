@@ -13,8 +13,15 @@
   "evaluation_method": "ai_bin_inspection",      # 수거함에 들어간 뒤 AI가 확인 (넣기 전 예측만으로 센 건수는 안 됨)
   "verified_correct_count": 18,                  # 그중 맞는 칸에 있던 건수 (카운터 시작 뒤 누적)
   "verified_total_count": 20,                    # 확인한 건수 (카운터 시작 뒤 누적)
-  "quality": "ok"
+  "quality": "ok",
+  "bin_fill": {"level": "filling", "smooth": 52.4,   # schema_version 3에만 (없으면 null): 수거함이 얼마나 찼는지 3단계
+               "measured_at": "2026-11-25T13:58:10+09:00"}
 }
+
+채움 단계(bin_fill, PRD v0.3.13)는 성공률과 따로 간다. 「수거함 비움」 기준점과 상관없는 지금 상태이고, 나무 판정에 쓰지
+않는다. level = empty·filling·near_full(Pi relay_prog_pi/scripts/fill_level.py), smooth = 판정에 쓴 지표(관제 화면 참고용),
+measured_at = Pi가 그 단계를 판정한 시각(판정은 쓰레기가 들어올 때만 하므로 오래될 수 있음, 오래됨 판단에 쓰지 않음).
+관제 화면에는 마지막 값을, 하단 화면(visitor/state의 bin_fill)에는 eco_max_age_s 안에 받았고 quality ok인 로봇의 단계만 낸다.
 
 수거함 비움은 서버가 로봇별로 기억한다(PRD v0.3.10~11). 관제 화면의 「<로봇> 수거함 비움」이 그 순간 그 로봇 Pi의
 누적을 기준점으로 저장하고(eco_state_file), 그 로봇의 「비운 뒤」는 「받은 누적 − 기준점」. window_start가 바뀌면
@@ -37,10 +44,13 @@ import os
 from pathlib import Path
 import re
 
-SCHEMA_VERSIONS = (1, 2)
+SCHEMA_VERSIONS = (1, 2, 3)
 FIELDS = {"schema_version", "observed_at", "window_start", "window_end", "source", "evaluation_method",
           "verified_correct_count", "verified_total_count", "quality"}
 FIELDS_V2 = FIELDS | {"robot_id"}
+FIELDS_V3 = FIELDS_V2 | {"bin_fill"}
+FILL_LEVELS = ("empty", "filling", "near_full")
+FILL_FIELDS = {"level", "smooth", "measured_at"}
 ROBOT_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")   # models.RobotId와 같은 규칙
 # 맞고 틀림을 실제로 확인한 방법만 센다. ai_bin_inspection은 PRD v0.3.2에서 더함 (화면에 「AI 확인」)
 METHODS = ("ai_bin_inspection", "verified_route_log", "human_audit", "sensor_verified")
@@ -78,6 +88,24 @@ def _count(value, name):
     return value
 
 
+def _fill(value):
+    """채움 단계 (schema_version 3). 모르면 null"""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != FILL_FIELDS:
+        raise EcoError('bin_fill must be null or {"level", "smooth", "measured_at"}')
+    if value["level"] not in FILL_LEVELS:
+        raise EcoError(f"bin_fill.level must be one of {', '.join(FILL_LEVELS)}")
+    smooth = value["smooth"]
+    if smooth is not None and (isinstance(smooth, bool) or not isinstance(smooth, (int, float))
+                               or not 0 <= smooth <= 100):
+        raise EcoError("bin_fill.smooth must be a number 0–100 or null")
+    measured = value["measured_at"]
+    if measured is not None:
+        measured = _time(measured, "bin_fill.measured_at").astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return dict(level=value["level"], smooth=None if smooth is None else round(float(smooth), 1), measured_at=measured)
+
+
 def robot_id(value):
     if not isinstance(value, str) or not ROBOT_ID.fullmatch(value):
         raise EcoError("robot_id must be 1–64 letters, digits, '.', '_' or '-' (like LIMBO-01)")
@@ -91,13 +119,13 @@ def validate(payload, default_robot="LIMBO-01"):
         raise EcoError("Body must be a JSON object")
     version = payload.get("schema_version", 1)
     if isinstance(version, bool) or version not in SCHEMA_VERSIONS:
-        raise EcoError("schema_version must be 1 or 2")
-    fields = FIELDS_V2 if version == 2 else FIELDS
+        raise EcoError("schema_version must be 1, 2 or 3")
+    fields = {1: FIELDS, 2: FIELDS_V2, 3: FIELDS_V3}[version]
     if set(payload) != fields:
         missing, extra = sorted(fields - set(payload)), sorted(set(payload) - fields)
         raise EcoError("Fields do not match the contract" + (f"; missing: {', '.join(missing)}" if missing else "")
                        + (f"; unknown: {', '.join(extra)}" if extra else ""))
-    robot = robot_id(payload["robot_id"]) if version == 2 else default_robot
+    robot = robot_id(payload["robot_id"]) if version >= 2 else default_robot
     observed = _time(payload["observed_at"], "observed_at")
     start = _time(payload["window_start"], "window_start")
     end = _time(payload["window_end"], "window_end")
@@ -111,7 +139,8 @@ def validate(payload, default_robot="LIMBO-01"):
         raise EcoError("verified_correct_count cannot exceed verified_total_count")
     return dict(robot_id=robot, observed_at=observed, epoch=start.astimezone(timezone.utc).isoformat(), source=_text(payload["source"], "source"),
                 method=_text(payload["evaluation_method"], "evaluation_method"),
-                quality=_text(payload["quality"], "quality"), correct=correct, total=total)
+                quality=_text(payload["quality"], "quality"), correct=correct, total=total,
+                fill=_fill(payload["bin_fill"]) if version == 3 else None)
 
 
 def judge(record, positive_percent, min_samples, low_percent=60, high_percent=90):
@@ -245,6 +274,11 @@ class EcoState:
             shown.pop("method", None)   # 로봇마다 다르면 하나로 적지 않는다 (화면은 「확인」)
         return shown
 
+    def fills(self):
+        """하단 화면용 로봇별 채움 단계 {로봇: level}. 최근에 받았고 quality ok이고 단계가 있는 로봇만"""
+        return {robot: box.record["fill"]["level"] for robot, box in self.bins.items()
+                if self._fresh(box) and box.record["quality"] == "ok" and box.record["fill"] is not None}
+
     def status(self, robots=()):
         """관제 화면용: 전체 판정과 로봇별 수거함. robots = 서버가 아는 로봇(값을 보낸 적이 없어도 줄을 만든다)"""
         order = dict.fromkeys([self.settings.robot_id, *robots, *sorted(self.bins)])
@@ -259,7 +293,8 @@ class EcoState:
                     last_received_at=box.received_utc, age_s=None if age is None else round(age, 1),
                     quality=None if counts is None else counts["quality"],
                     method=None if counts is None else counts["method"], since_reset=since,
-                    reset_at=box.base["reset_at"], reset_pending=box.base["pending"])
+                    reset_at=box.base["reset_at"], reset_pending=box.base["pending"],
+                    bin_fill=None if box.record is None else box.record["fill"])
 
     def _load(self):
         """{로봇: 기준점}. v0.3.10 파일(로봇 하나, 맨 위에 epoch)은 기본 로봇의 기준점으로 읽는다"""

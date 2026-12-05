@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_TIMING, NO_PASSING, advance, demoDisplayContent, demoEco, ECO_TEXT, ecoText, locationText, locksRotation, parseDisplayContent, passingStep, passingText,
+  DEFAULT_TIMING, NO_PASSING, advance, binFillGauge, demoBinFill, demoDisplayContent, demoEco, pickBinFill, ECO_TEXT, ecoText, locationText, locksRotation, parseDisplayContent, passingStep, passingText,
   pickEvents, pickRobot, rotationPlan, secondsLeft, titleSize, topic, type DisplayEvent, type Passing, type Rotation,
 } from './display'
 import { qrModules, qrPath } from './qr'
@@ -314,5 +314,39 @@ describe('scene ⑤ eco tree (PRD v0.3.6)', () => {
       expect(parsed?.robots).toHaveLength(1)
       expect(parsed?.eco).toBeNull()
     }
+  })
+})
+
+describe('scene ⑤ recycling bin fill (PRD v0.3.13)', () => {
+  it('shows 0 / 2 / 3 cells with gentle words, nothing when unknown', () => {
+    expect(binFillGauge('empty')).toEqual({ cells: 0, label: '비어 있어요', note: null })
+    expect(binFillGauge('filling')).toEqual({ cells: 2, label: '차는 중이에요', note: null })
+    expect(binFillGauge('near_full')).toEqual({ cells: 3, label: '거의 찼어요', note: '곧 비울게요' })
+    expect(binFillGauge(null)).toBeNull()
+    expect(binFillGauge(undefined)).toBeNull()
+  })
+
+  it("picks this robot's bin, nothing when the server is lost", () => {
+    const state = { ...demoVisitorState(0), bin_fill: { 'LIMBO-01': 'near_full' as const } }
+    const robot = state.robots.find(r => r.robot_id === 'LIMBO-01')!
+    expect(pickBinFill(state, robot, false)).toBe('near_full')
+    expect(pickBinFill(state, robot, true)).toBeNull()
+    expect(pickBinFill(state, { ...robot, robot_id: 'LIMBO-02' }, false)).toBeNull()
+    expect(pickBinFill(state, null, false)).toBeNull()
+    expect(pickBinFill({ ...state, bin_fill: undefined }, robot, false)).toBeNull()   // 예전 서버
+  })
+
+  it('checks bin_fill from the server and drops only that when wrong', () => {
+    const ok = parseVisitorState({ ...demoVisitorState(0), bin_fill: { 'LIMBO-01': 'filling' } })
+    expect(ok?.bin_fill).toEqual({ 'LIMBO-01': 'filling' })
+    for (const bad of [{ 'LIMBO-01': 'full' }, ['filling'], 'filling']) {
+      const parsed = parseVisitorState({ ...demoVisitorState(0), bin_fill: bad })
+      expect(parsed).not.toBeNull()
+      expect(parsed?.bin_fill).toBeNull()
+    }
+  })
+
+  it('demo cycles empty → filling → near_full', () => {
+    expect([0, 1, 2, 3].map(demoBinFill)).toEqual(['empty', 'filling', 'near_full', 'empty'])
   })
 })

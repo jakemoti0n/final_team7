@@ -8,6 +8,22 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-05 (101) 재활용 통 채움 3단계를 관제 화면과 로봇 하단 디스플레이(장면 ⑤)에. Pi가 eco 전송에 bin_fill을 더해 보낸다(schema_version 3)
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build --force-recreate`. 설정·`display.json`은 그대로. 열려 있는 `/display`·관제 화면은 한 번 새로 고침
+- Raspberry Pi: `relay_prog_pi/scripts/eco_shipper.py`를 Pi `~/pipe/7_trigger/`에 넣고 전송기만 다시 띄운다(`relay_prog_pi/scripts/README.md` 「Pi에 넣기」). 서버보다 먼저 넣어도 된다(예전 서버면 v2로 다시 보냄)
+
+**변경**
+- 계약: `POST /api/v1/eco`의 `schema_version` 3 = 2 + `bin_fill`(`{"level": "empty"|"filling"|"near_full", "smooth": 0~100|null, "measured_at": ISO|null}` 또는 `null`). 틀리면 422. 성공률·나무 판정·수거함 비움 기준점과 따로인 지금 상태
+- 서버(`server/eco.py`, `app.py`): 로봇 줄(`GET /api/v1/eco`)에 마지막 `bin_fill`, `GET /api/v1/visitor/state`에 `bin_fill: {로봇: level}`(`eco_max_age_s` 안에 받았고 `quality` ok인 로봇만)
+- 관제 화면(`features/eco`): 「분리수거 수거함」 로봇 줄에 「채움」(단계·지표·판정 시각, 오래되면 「마지막 값」, 예전 Pi면 「모름」). 받고 있는 로봇이 거의 가득이면 그 줄을 노란 바탕으로
+- 하단 화면(`/display` 장면 ⑤): 문구 아래 왼쪽(QR 옆)에 그 로봇의 재활용 통 칸 3개와 문구(「비어 있어요」·「차는 중이에요」·「거의 찼어요 / 곧 비울게요」). 경고색 없음, 모르거나 서버와 끊기면 없음, `?demo`는 세 단계를 차례로
+- Pi 전송기(`relay_prog_pi/scripts/eco_shipper.py`, Pi 원본): `outbox/fill_state.json`을 `bin_fill`로 보냄. 예전 서버가 3을 거부하면 같은 주기에 2로 다시 보내고 10분 뒤 다시 시도. HTTP 오류를 `-1`이 아니라 코드와 서버 메시지로 기록
+- 시험 도구: `send_eco.py --fill near_full [--smooth 71]`
+- 문서: PRD 하단 디스플레이 v0.3.13(FR-18), `dashboard/README.md`, `ui/DESIGN.md` §6, Pi 지시서 사본(`relay_prog_pi/docs`), `relay_prog_pi/scripts/README.md`
+- 시험: 서버 `test_eco` 채움 14개 추가(323 통과), 단위 6개 추가(104), e2e 플릿 수거함·장면 ⑤에 채움 확인 추가, `relay_prog_pi/scripts/test_eco_shipper.py`
+
 ## 2026-12-03 (100) 데모 화면(/display?demo, /visitor?demo)도 서버의 겨울 꾸밈 설정을 따른다. 로봇 데이터는 그대로 가상
 
 **할 일**

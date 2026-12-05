@@ -277,6 +277,16 @@ function ecoBody(correct: number, total = 20) {
   return { ...ECO, observed_at: now.toISOString(), window_start: start.toISOString(), window_end: now.toISOString(),
     verified_correct_count: correct, verified_total_count: total }
 }
+/** 채움 단계까지 보내는 Pi (schema_version 3, PRD v0.3.13) */
+function fillBody(correct: number, level: 'empty' | 'filling' | 'near_full') {
+  return { ...ecoBody(correct), schema_version: 3, robot_id: 'LIMBO-01',
+    bin_fill: { level, smooth: level === 'near_full' ? 71.2 : 45.0, measured_at: new Date().toISOString() } }
+}
+/** 두 상자가 겹치지 않는가 */
+async function apart(page: Page, a: string, b: string) {
+  const x = (await page.getByTestId(a).boundingBox())!, y = (await page.getByTestId(b).boundingBox())!
+  return x.x + x.width <= y.x || y.x + y.width <= x.x || x.y + x.height <= y.y || y.y + y.height <= x.y
+}
 
 test('eco tree in the demo: initial first, with the small QR in the same corner', async ({ page }) => {
   test.setTimeout(60000)
@@ -320,6 +330,7 @@ test('eco tree from the server: five pictures by rate, softer words when negativ
     await expect(page.getByTestId('display-eco-title')).toHaveText('분리수거를 잘하고 있어요!')
     await expect(page.getByTestId('display-eco-detail')).toHaveText('수거함을 비운 뒤 · AI 확인 20건 중 18건 바르게')
     await expect(page.getByTestId('display-eco-hint')).toHaveCount(0)
+    await expect(page.getByTestId('display-bin-fill')).toHaveCount(0)                 // 채움 단계를 보내지 않는 Pi (v1·v2): 칸 없음
     await page.waitForTimeout(800)
     await page.screenshot({ path: '../artifacts/display-eco-100.png' })
     // 경계 60·80·90 %: 그림은 단계마다, 문구는 80 %를 경계로 둘뿐 (장면은 그대로, 다음 상태를 받을 때 바뀜)
@@ -334,8 +345,19 @@ test('eco tree from the server: five pictures by rate, softer words when negativ
       await page.screenshot({ path: `../artifacts/display-eco-${picture}.png` })
     }
     // 부정(80 % 미만)이면 부드러운 문구와 다음에 할 일
-    expect((await request.post('/api/v1/eco', { data: ecoBody(13) })).ok()).toBe(true)
+    expect((await request.post('/api/v1/eco', { data: fillBody(13, 'filling') })).ok()).toBe(true)
     await expect(page.getByTestId('display-eco-detail')).toHaveText(/13건/, { timeout: 6000 })
+    // 이 로봇의 재활용 통 채움 칸 (문구 아래 왼쪽, QR 옆): 차는 중 2칸 → 거의 찼음 3칸
+    const gauge = page.getByTestId('display-bin-fill')
+    await expect(gauge).toHaveAttribute('data-level', 'filling')
+    await expect(gauge.locator('i.on')).toHaveCount(2)
+    await expect(page.getByTestId('display-bin-fill-label')).toHaveText('차는 중이에요')
+    expect((await request.post('/api/v1/eco', { data: fillBody(13, 'near_full') })).ok()).toBe(true)
+    await expect(gauge).toHaveAttribute('data-level', 'near_full', { timeout: 6000 })
+    await expect(gauge.locator('i.on')).toHaveCount(3)
+    await expect(page.getByTestId('display-bin-fill-label')).toHaveText('거의 찼어요')
+    await expect(gauge).toContainText('곧 비울게요')
+    for (const other of ['display-eco-hint', 'display-mini-qr']) expect(await apart(page, 'display-bin-fill', other), other).toBe(true)
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-tree', 'negative')
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-picture', '50')   // 65 %
     await expect(page.getByTestId('display-eco-title')).toHaveText('분리수거가 잘 안 되고 있어요')
@@ -343,7 +365,7 @@ test('eco tree from the server: five pictures by rate, softer words when negativ
     await expect(page.getByTestId('display-eco-hint')).toHaveText('재활용할 수 있는 것은 재활용 칸, 나머지는 일반 칸에 넣어 주세요')
     expect(await smallestText(page)).toBeGreaterThanOrEqual(40)
     // 두 줄이 되는 긴 문구도 1920 폭 안에 (넘치면 HUD 시계·작은 QR이 잘린다)
-    for (const id of ['display-eco-title', 'display-eco-hint', 'display-mini-qr', 'display-clock']) {
+    for (const id of ['display-eco-title', 'display-eco-hint', 'display-mini-qr', 'display-clock', 'display-bin-fill']) {
       const box = (await page.getByTestId(id).boundingBox())!
       expect(box.x + box.width, id).toBeLessThanOrEqual(1920)
     }
@@ -354,6 +376,7 @@ test('eco tree from the server: five pictures by rate, softer words when negativ
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-tree', 'initial', { timeout: 8000 })
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-picture', '0')
     await expect(page.getByTestId('display-eco-detail')).toHaveCount(0)
+    await expect(page.getByTestId('display-bin-fill')).toHaveCount(0)                 // 채움도 모름 → 칸 없음
   } finally {
     clearInterval(bridge)
     // 다른 시험이 이 판정을 보지 않게 표본 부족(초기 나무)으로 되돌린다
@@ -372,12 +395,15 @@ test('eco words from display.json: longest words fit, missing ones fall back, hi
   await send()
   const bridge = setInterval(() => { void send().catch(() => {}) }, 1000)
   try {
-    expect((await request.post('/api/v1/eco', { data: ecoBody(13) })).ok()).toBe(true)
+    expect((await request.post('/api/v1/eco', { data: fillBody(13, 'near_full') })).ok()).toBe(true)
     await page.setViewportSize({ width: 1920, height: 1080 })
     await page.goto('/display')
     await expect(screen(page)).toHaveAttribute('data-scene', 'eco', { timeout: 6000 })
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-tree', 'negative')
     await expect(page.getByTestId('display-eco-kicker')).toHaveText(words.kicker)
+    // 가장 긴 문구에서도 채움 칸이 문구·QR과 겹치지 않는다
+    await expect(page.getByTestId('display-bin-fill')).toHaveAttribute('data-level', 'near_full')
+    for (const other of ['display-eco-hint', 'display-mini-qr']) expect(await apart(page, 'display-bin-fill', other), other).toBe(true)
     await expect(page.getByTestId('display-eco-title')).toHaveText(words.negative)
     await expect(page.getByTestId('display-eco-detail')).toHaveText('수거함을 비운 뒤 · AI 확인 20건 중 13건 바르게')   // 숫자 줄은 그대로
     await expect(page.getByTestId('display-eco-hint')).toHaveText(words.negative_hint)

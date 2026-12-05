@@ -958,7 +958,9 @@ def create_app(settings=None, store=None, robot_token=None, users=None, eco_toke
                     # 계절 꾸밈 (display.json의 theme). /visitor는 내용을 따로 받지 않으므로 여기로 알려 준다
                     theme=display["theme"] if display else None,
                     # 분리수거 성공률 판정 (장면 ⑤). initial이면 숫자 없음. 보낸 곳·시각은 내보내지 않는다
-                    eco=eco.view())
+                    eco=eco.view(),
+                    # 로봇별 재활용 수거함 채움 단계 (장면 ⑤ 작은 칸). 최근에 받은 것만, 모르면 그 로봇은 없음
+                    bin_fill=eco.fills())
         return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/v1/visitor/map.png")

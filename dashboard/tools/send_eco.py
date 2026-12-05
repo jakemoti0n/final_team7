@@ -8,6 +8,7 @@ Pi가 보낼 것과 같은 묶음(POST /api/v1/eco)을 만들어 보내고, 서�
   python3 dashboard/tools/send_eco.py --correct 13 --total 20             # → negative (65 %)
   python3 dashboard/tools/send_eco.py --correct 5 --total 5               # → initial (20건 미만)
   python3 dashboard/tools/send_eco.py --robot LIMBO-02 --correct 9 --total 12   # 다른 로봇의 수거함 (나무는 전체 합계)
+  python3 dashboard/tools/send_eco.py --correct 18 --total 20 --fill near_full   # 재활용 통 채움까지 (schema_version 3)
   # 클라우드 (ECO_TOKEN은 서버 .env와 같은 값)
   ECO_TOKEN=... python3 dashboard/tools/send_eco.py --url https://<도메인> --correct 18 --total 20
 
@@ -43,7 +44,11 @@ def body(args):
         "verified_correct_count": args.correct,
         "verified_total_count": args.total,
         "quality": args.quality,
-    }
+    } | ({} if args.fill is None else {
+        "schema_version": 3,          # 3 = 2 + 재활용 통 채움 단계 (PRD v0.3.13)
+        "bin_fill": None if args.fill == "unknown" else {"level": args.fill, "smooth": args.smooth,
+                                                          "measured_at": now.isoformat(timespec="seconds")},
+    })
 
 
 def send(args):
@@ -74,6 +79,9 @@ def main():
     parser.add_argument("--hours", type=float, default=1, help="hours since the counter started, when --start is not given")
     parser.add_argument("--method", default="ai_bin_inspection", help="evaluation_method (default: ai_bin_inspection)")
     parser.add_argument("--quality", default="ok")
+    parser.add_argument("--fill", choices=("empty", "filling", "near_full", "unknown"),
+                        help="also send the recycling bin fill level (schema_version 3; unknown = null)")
+    parser.add_argument("--smooth", type=float, help="fill metric shown on the control screen (0-100)")
     parser.add_argument("--source", default="send_eco.py")
     parser.add_argument("--every", type=float, help="keep sending every N seconds (Ctrl+C to stop)")
     args = parser.parse_args()
