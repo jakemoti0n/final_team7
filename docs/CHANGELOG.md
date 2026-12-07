@@ -8,6 +8,18 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-07 (108) 로봇 하단 디스플레이 장면 ⑤ 제목 아래를 두 단으로: 왼쪽 성공률 150 px, 오른쪽 안내 줄. 안내 줄 길이 60 → 40자
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build --force-recreate`. 열려 있는 `/display`는 한 번 새로 고침
+- `display.json`의 `eco.text.negative_hint`가 40자를 넘으면 서버가 그 파일을 잘못된 것으로 보고 마지막 정상본을 쓴다. 저장소 기본 문구는 37자라 그대로 된다
+
+**변경**
+- 하단 화면(`/display` 장면 ⑤): 성공률 96 → 150 px. 칸 폭은 「100 %」가 들어가는 3.2em으로 잡아 숫자가 바뀌어도 안내 단이 흔들리지 않음. 안내 줄은 오른쪽 단(약 340 px, 줄 간격 1.3)
+- 서버(`server/display.py`): `ECO_TEXT_LIMITS.negative_hint` 60 → 40(오른쪽 단 다섯 줄이 작은 QR 위에서 끝나는 길이)
+- 문서: PRD 하단 디스플레이 v0.3.16, `ui/DESIGN.md` §6, `guides/README.md`
+- 시험: 서버 `test_display` 길이 경계 40·41(325 통과), e2e 가장 긴 문구 40자 + 두 단·「100 %」 폭 확인 추가, `display.spec`·`winter.spec` 17 통과(Chrome)
+
 ## 2026-12-07 (107) 방문자 안내(`/visitor`)에서 「안내 지도」를 뺌: 지도는 LiDAR 자동 약도 하나, 약도 편집 문구도 맞춤
 
 **할 일**

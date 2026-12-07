@@ -408,8 +408,8 @@ test('eco tree from the server: five pictures by rate, softer words when negativ
 })
 
 test('eco words from display.json: longest words fit, missing ones fall back, hint can be removed', async ({ page, request }) => {
-  // 서버가 허락하는 가장 긴 문구 (server/display.py ECO_TEXT_LIMITS: 제목·위 줄 24자, 안내 60자)
-  const words = { kicker: '가'.repeat(24), negative: '나'.repeat(24), negative_hint: '다'.repeat(60) }
+  // 서버가 허락하는 가장 긴 문구 (server/display.py ECO_TEXT_LIMITS: 제목·위 줄 24자, 안내 40자)
+  const words = { kicker: '가'.repeat(24), negative: '나'.repeat(24), negative_hint: '다'.repeat(40) }
   let text: Record<string, string | null> = words
   await page.route('**/api/v1/display/content', route => route.fulfill({ json: {
     revision: 'e2e-eco-words', message: null, schedule: [], slides: [], eco: { enabled: true, text },
@@ -432,6 +432,14 @@ test('eco words from display.json: longest words fit, missing ones fall back, hi
     await expect(page.getByTestId('display-eco-hint')).toHaveText(words.negative_hint)
     // 가장 긴 문구도 1920 폭 안, 글 칸 아래 끝이 작은 QR 위에서 끝난다
     const qr = (await page.getByTestId('display-mini-qr').boundingBox())!
+    // 제목 아래 두 단: 왼쪽 큰 성공률, 오른쪽 안내. 성공률 칸은 「100 %」가 들어가는 폭
+    const pct = (await page.getByTestId('display-eco-detail').boundingBox())!
+    const hintBox = (await page.getByTestId('display-eco-hint').boundingBox())!
+    expect(pct.height).toBeGreaterThanOrEqual(150)
+    expect(hintBox.x).toBeGreaterThanOrEqual(pct.x + pct.width)
+    await page.getByTestId('display-eco-detail').evaluate(el => { el.textContent = '100 %' })
+    expect(await page.getByTestId('display-eco-detail').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    expect((await page.getByTestId('display-eco-hint').boundingBox())!.x).toBe(hintBox.x)
     for (const id of ['display-eco-kicker', 'display-eco-title', 'display-eco-hint']) {
       const box = (await page.getByTestId(id).boundingBox())!
       expect(box.x + box.width, id).toBeLessThanOrEqual(1920)

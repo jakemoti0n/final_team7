@@ -58,8 +58,8 @@ def test_validate_eco_text():
     text = {"kicker": " 함께 키워요 ", "positive": "잘하고 있어요", "negative_hint": None}
     assert validate({**GOOD, "eco": {"text": text}})["eco"] == {
         "enabled": True, "text": {"kicker": "함께 키워요", "positive": "잘하고 있어요", "negative_hint": None}}
-    assert validate({**GOOD, "eco": {"enabled": False, "text": {"initial": "가" * 24, "negative_hint": "나" * 60}}})["eco"]["text"] == {
-        "initial": "가" * 24, "negative_hint": "나" * 60}
+    assert validate({**GOOD, "eco": {"enabled": False, "text": {"initial": "가" * 24, "negative_hint": "나" * 40}}})["eco"]["text"] == {
+        "initial": "가" * 24, "negative_hint": "나" * 40}
 
 
 @pytest.mark.parametrize("change, message", [
@@ -84,7 +84,7 @@ def test_validate_eco_text():
     ({"eco": {"text": "잘했어요"}}, "eco.text may have"),
     ({"eco": {"text": {"detail": "20건 중"}}}, "eco.text may have"),
     ({"eco": {"text": {"positive": "가" * 25}}}, "eco.text.positive must be"),
-    ({"eco": {"text": {"negative_hint": "가" * 61}}}, "eco.text.negative_hint must be"),
+    ({"eco": {"text": {"negative_hint": "가" * 41}}}, "eco.text.negative_hint must be"),
     ({"eco": {"text": {"initial": None}}}, "eco.text.initial must be text"),
     ({"eco": {"text": {"kicker": "  "}}}, "eco.text.kicker must be"),
     ({"eco": {"text": {"negative": "줄\n바꿈"}}}, "control characters"),

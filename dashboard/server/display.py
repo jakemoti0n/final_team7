@@ -37,8 +37,8 @@ MAX_SLIDES = 20
 MAX_TOTAL_SLIDE_BYTES = 50 * 1024 * 1024   # 정상본 그림을 메모리에 들고 있으므로 합계를 묶는다
 MAX_TITLE = 40
 MAX_MESSAGE = 80
-# 장면 ⑤ 문구 길이: 글 칸이 약 860 px라 제목(72 px)·위 줄(40 px)은 두 줄 안, 안내(40 px)는 세 줄 안
-ECO_TEXT_LIMITS = dict(kicker=24, initial=24, positive=24, negative=24, negative_hint=60)
+# 장면 ⑤ 문구 길이: 글 칸이 약 860 px라 제목(72 px)·위 줄(40 px)은 두 줄 안. 안내(40 px)는 큰 성공률 오른쪽 단(약 340 px)에서 다섯 줄 안(PRD v0.3.16)
+ECO_TEXT_LIMITS = dict(kicker=24, initial=24, positive=24, negative=24, negative_hint=40)
 SLIDE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.(png|jpg|jpeg|webp)")
 SOUND_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.(mp3|wav|ogg)")
 SOUND_TYPES = {"mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg"}

@@ -603,11 +603,14 @@ button.danger:hover:not(:disabled){background:var(--color-bad-bg)}
 /* 장면 ⑤ 환경 피드백: 왼쪽 나무 그림(정사각형, 화면 높이에 맞춤), 오른쪽 문구, 오른쪽 아래 작은 QR (②와 같은 화면 자리) */
 .display-eco{position:relative;height:100%;display:grid;grid-template-columns:904px minmax(0,1fr);gap:56px;padding:32px 48px;box-sizing:border-box}
 .display-eco-tree{width:904px;height:904px;object-fit:cover;border-radius:20px;border:1px solid var(--color-border-strong);display:block}
-.display-eco-text{align-self:start;padding-top:12px;min-width:0;overflow-wrap:anywhere}   /* display.json 문구에 빈칸이 없어도 칸 안에서 줄을 바꾼다 */
-.display-eco-kicker{font-size:40px;font-weight:700;color:var(--color-accent)}
-.display-eco-text h1{margin:10px 0 0;font-size:72px;font-weight:900;line-height:1.15;letter-spacing:-.02em;color:var(--color-ink)}
-.display-eco-detail{margin:12px 0 0;font-size:96px;font-weight:900;line-height:1;letter-spacing:-.02em;color:var(--color-accent);font-variant-numeric:tabular-nums}   /* 성공률만 크게 */
-.display-eco-hint{margin:12px 0 0;font-size:40px;line-height:1.35;color:var(--color-ink)}
+.display-eco-text{align-self:start;padding-top:12px;min-width:0;overflow-wrap:anywhere;   /* display.json 문구에 빈칸이 없어도 칸 안에서 줄을 바꾼다 */
+  display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:40px;align-items:start}
+.display-eco-kicker{grid-column:1/-1;font-size:40px;font-weight:700;color:var(--color-accent)}
+.display-eco-text h1{grid-column:1/-1;margin:10px 0 0;font-size:72px;font-weight:900;line-height:1.15;letter-spacing:-.02em;color:var(--color-ink)}
+/* 제목 아래 두 단 (PRD v0.3.16): 왼쪽 성공률 크게, 오른쪽 안내. 성공률 칸은 「100 %」 폭으로 잡아 두어 숫자가 바뀌어도 안내 단이 흔들리지 않는다 */
+.display-eco-detail{grid-column:1;margin:16px 0 0;min-width:3.2em;font-size:150px;font-weight:900;line-height:1;letter-spacing:-.02em;white-space:nowrap;
+  color:var(--color-accent);font-variant-numeric:tabular-nums}
+.display-eco-hint{grid-column:2;margin:16px 0 0;font-size:40px;line-height:1.3;color:var(--color-ink)}
 .display-eco .display-mini-qr{bottom:16px}   /* 장면 몸통이 진행 점(40 px) 위에서 끝나므로, 화면에서는 ②와 같은 자리 */
 /* 장면 ⑤ 재활용 통 채움 칸 (PRD v0.3.13): 문구 칸 아래 왼쪽, QR 왼쪽(나무 1008 px 뒤 ~ QR 1540 px 앞). 경고색 없이 진녹 계열 */
 .display-bin-fill{position:absolute;left:1008px;bottom:16px;width:460px;padding:24px 28px;box-sizing:border-box;border-radius:16px;
