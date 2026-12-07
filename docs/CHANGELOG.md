@@ -8,6 +8,15 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-07 (105) 로봇 하단 디스플레이 장면 길이를 짧게: ① 위치 40 → 20 s, ② 팜플렛 30 → 15 s
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose cp guides/display/display.json dashboard:/data/display/display.json`(클라우드는 볼륨의 파일을 쓴다). 서버를 다시 켜지 않아도 다음 요청부터 반영
+
+**변경**
+- 내용(`guides/display/display.json`): `timing.location_s` 40 → 20, `slides_s` 30 → 15. 나머지(⑤ 나무 15 s, 「지나갑니다」 꺼짐 등)는 그대로. 코드 수정 없음
+- 시험: 서버 검사(DisplayFolder) 통과, 서버 325, e2e `display.spec`·`winter.spec` 17 통과(Chrome)
+
 ## 2026-12-07 (104) 데모 하단 화면(`/display?demo`)도 「LIMBO가 지나갑니다」 끔(`timing.passing_s` `0`)을 따른다
 
 **할 일**

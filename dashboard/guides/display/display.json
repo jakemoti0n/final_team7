@@ -20,6 +20,6 @@
     "negative": "분리수거가 잘 안 되고 있어요",
     "negative_hint": "재활용할 수 있는 것은 재활용 칸, 나머지는 일반 칸에 넣어 주세요"
   }},
-  "timing": {"location_s": 40, "slides_s": 30, "eco_s": 15, "count_s": 10, "trash_alert_s": 10, "passing_s": 0, "passing_cooldown_s": 60},
+  "timing": {"location_s": 20, "slides_s": 15, "eco_s": 15, "count_s": 10, "trash_alert_s": 10, "passing_s": 0, "passing_cooldown_s": 60},
   "theme": "winter"
 }
