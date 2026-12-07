@@ -143,6 +143,7 @@ describe('server shapes', () => {
     expect(parseDisplayContent({ ...content, slides: [{ ...content.slides[0], url: 'https://elsewhere.example/a.png' }] })).toBeNull()
     expect(parseDisplayContent({ ...content, schedule: [{ ...content.schedule[0], start: '9:00' }] })).toBeNull()
     expect(parseDisplayContent({ ...content, timing: { ...DEFAULT_TIMING, location_s: 0 } })).toBeNull()
+    expect(parseDisplayContent({ ...content, timing: { ...DEFAULT_TIMING, passing_s: 0 } })?.timing.passing_s).toBe(0)   // ④ 끔
     expect(parseDisplayContent(null)).toBeNull()
     const sound = { file: 'passing.mp3', type: 'audio/mpeg', url: '/api/v1/display/sound/passing.mp3?v=1' }
     expect(parseDisplayContent({ ...content, sound })).not.toBeNull()
@@ -220,6 +221,17 @@ describe('scene ④ passing', () => {
   it('waits 60 s before showing again (stop-and-go in a crowd)', () => {
     expect(run([[0, { moving: false }], [1, { moving: true }], [20, { moving: false }], [30, { moving: true }],
       [50, { moving: false }], [62, { moving: true }]])).toEqual([false, true, false, false, false, true])
+  })
+
+  it('never shows when passing_s is 0 (switched off in display.json)', () => {
+    const off = { ...DEFAULT_TIMING, passing_s: 0 }
+    let p: Passing = NO_PASSING
+    const shown = ([[0, false], [3, true], [4, true], [70, false], [80, true]] as [number, boolean][]).map(([t, moving]) => {
+      p = passingStep(p, robot({ moving }), false, t * s, off)
+      return p.until !== null
+    })
+    expect(shown).toEqual([false, false, false, false, false])
+    expect(p.lastAt).toBeNull()   // 소리도 틀지 않는다 (DisplayPage는 lastAt이 생길 때 튼다)
   })
 
   it('only while patrolling and connected', () => {

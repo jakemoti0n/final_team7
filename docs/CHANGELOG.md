@@ -8,6 +8,18 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-07 (103) 로봇 하단 디스플레이의 「LIMBO가 지나갑니다」 창을 끌 수 있게: `display.json`의 `timing.passing_s` `0` = 끔. 저장소 기본은 꺼짐
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build --force-recreate` → `docker compose cp guides/display/display.json dashboard:/data/display/display.json`(클라우드는 볼륨의 파일을 쓴다). 순서를 지킨다: 예전 서버는 `passing_s` `0`을 잘못된 파일로 보고 마지막 정상본을 계속 쓴다. 열려 있는 `/display`는 한 번 새로 고침
+
+**변경**
+- 하단 화면(`/display` 장면 ④): 순찰 중 멈췄다 다시 움직일 때마다 떠서, 길이 막혀 섰다 갈 때도 뜨던 창. `timing.passing_s`가 `0`이면 창·소리 모두 없고 장면 회전도 멈추지 않는다. 다시 켜려면 `8`
+- 서버(`server/display.py`): `timing.passing_s`만 `0`을 받는다(다른 값은 그대로 1–600 s). 화면 응답 검사(`parseDisplayContent`)도 같게
+- 내용: `guides/display/display.json`의 `passing_s` 8 → 0. `/display?demo`는 데모 자체 시간을 써서 그대로 뜬다(미리 보기용)
+- 문서: PRD 하단 디스플레이 v0.3.14(장면 ④), `ui/DESIGN.md` §6, `guides/README.md` 「끄기」
+- 시험: 서버 3개 추가(325 통과), 단위 2개 추가(105), e2e `display.spec`·`winter.spec` 16 통과(Chrome)
+
 ## 2026-12-07 (102) 로봇 하단 디스플레이 장면 ⑤의 숫자 줄을 건수 대신 퍼센트로: 「수거함을 비운 뒤 · AI 확인 90 % 바르게」
 
 **할 일**

@@ -16,7 +16,7 @@
                    "initial": "분리수거 결과를 모으는 중이에요", "positive": "분리수거를 잘하고 있어요!",
                    "negative": "분리수거가 잘 안 되고 있어요",
                    "negative_hint": "재활용할 수 있는 것은 재활용 칸, 나머지는 일반 칸에 넣어 주세요"}},   # hint만 null이면 줄 없음
-  "timing": {"location_s": 40, ...},                  # (선택) 장면 길이(초). 빠진 것은 기본값 (TIMING_DEFAULTS)
+  "timing": {"location_s": 40, ...},                  # (선택) 장면 길이(초). 빠진 것은 기본값 (TIMING_DEFAULTS). passing_s만 0 = 장면 ④ 끔
   "theme": "winter"                                   # (선택) /display·/visitor 계절 꾸밈. "winter"(크리스마스) 또는 null(없음, 기본)
 }
 """
@@ -49,6 +49,8 @@ TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 # 회전 규칙 R (PRD v0.3.6): ① 40 s → ② 30 s → ① 40 s → ⑤ 나무 15 s → ③ 오늘 횟수 10 s, 신호 장면 ③ 10 s · ④ 8 s(같은 신호 60 s 쿨다운)
 TIMING_DEFAULTS = dict(location_s=40, slides_s=30, eco_s=15, count_s=10, trash_alert_s=10, passing_s=8, passing_cooldown_s=60)
 TIMING_MAX_S = 600
+# 0을 받아 「끔」으로 쓰는 키: passing_s 0이면 장면 ④ 「지나갑니다」(창·소리)를 띄우지 않는다
+TIMING_OFF_OK = ("passing_s",)
 # 계절 꾸밈 (ui/src/features/theme). 장식만 더하고 내용·순환은 그대로
 THEMES = ("winter",)
 
@@ -137,8 +139,10 @@ def validate(config):
         raise _bad(f"timing may have: {', '.join(TIMING_DEFAULTS)}")
     merged = dict(TIMING_DEFAULTS)
     for key, value in timing.items():
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 1 <= value <= TIMING_MAX_S:
-            raise _bad(f"timing.{key} must be 1–{TIMING_MAX_S} seconds")
+        off_ok = key in TIMING_OFF_OK
+        number = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+        if not number or not (1 <= value <= TIMING_MAX_S or (off_ok and value == 0)):
+            raise _bad(f"timing.{key} must be {'0 (off) or ' if off_ok else ''}1–{TIMING_MAX_S} seconds")
         merged[key] = value
 
     theme = config.get("theme")

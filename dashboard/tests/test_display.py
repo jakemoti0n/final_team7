@@ -48,6 +48,7 @@ def test_validate_fills_defaults_and_sorts():
     assert [e["title"] for e in view["schedule"]] == ["Q&A", "개회"]
     assert view["schedule"][0] == dict(date=None, start="15:10", end=None, title="Q&A", place=None)
     assert validate({**GOOD, "timing": {"passing_s": 5}})["timing"]["passing_s"] == 5
+    assert validate({**GOOD, "timing": {"passing_s": 0}})["timing"]["passing_s"] == 0   # 장면 ④ 끔
     assert view["eco"] == {"enabled": True, "text": {}}
     assert view["theme"] is None and validate({**GOOD, "theme": None})["theme"] is None
 
@@ -75,6 +76,8 @@ def test_validate_eco_text():
     ({"sound": "../passing.mp3"}, "sound name"),
     ({"sound": "passing.flac"}, "sound name"),
     ({"timing": {"location_s": 0}}, "location_s"),
+    ({"timing": {"passing_s": 0.5}}, "passing_s"),
+    ({"timing": {"passing_cooldown_s": 0}}, "passing_cooldown_s"),
     ({"timing": {"location_s": True}}, "location_s"),
     ({"timing": {"fade_s": 1}}, "timing may have"),
     ({"eco": {"enabled": True, "color": "green"}}, "eco must look like"),

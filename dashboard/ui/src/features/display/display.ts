@@ -43,7 +43,9 @@ export function parseDisplayContent(value: unknown): DisplayContent | null {
     k in ECO_TEXT && (text(v) || (k === 'negative_hint' && v === null))))) return null
   // eco_s는 예전 서버에 없으므로 기본값으로 채운다
   const timing = { ...c.timing, eco_s: c.timing.eco_s ?? DEFAULT_TIMING.eco_s }
-  if (!(Object.keys(DEFAULT_TIMING) as (keyof DisplayTiming)[]).every(k => typeof timing[k] === 'number' && timing[k] > 0)) return null
+  // passing_s만 0 = 장면 ④ 끔 (서버 display.py TIMING_OFF_OK)
+  if (!(Object.keys(DEFAULT_TIMING) as (keyof DisplayTiming)[]).every(k =>
+    typeof timing[k] === 'number' && (timing[k] > 0 || (k === 'passing_s' && timing[k] === 0)))) return null
   return { ...c, timing }
 }
 
@@ -206,11 +208,12 @@ export const NO_PASSING: Passing = { lastMoving: null, until: null, lastAt: null
 
 /**
  * 순찰 중에 멈춰 있다가 움직이기 시작하면(false → true) passing_s 동안 띄운다. 띄운 뒤 passing_cooldown_s 안에는 다시 띄우지 않는다.
+ * passing_s가 0이면 끔: 띄우지 않는다(소리도 없고 회전도 멈추지 않음). 떠 있던 것도 바로 내린다.
  * 화면을 켰을 때 이미 움직이던 것(처음 본 값)이나 모름(null)에서 바뀐 것은 출발로 보지 않는다.
  * 서버와 끊기거나 순찰 중이 아니면 바로 내린다 (지금 움직이는지 모르므로).
  */
 export function passingStep(p: Passing, robot: VisitorRobot | null, problem: boolean, now: number, timing: DisplayTiming): Passing {
-  if (problem || !robot || robot.status !== 'patrolling') {
+  if (problem || !robot || robot.status !== 'patrolling' || timing.passing_s <= 0) {
     const next = { lastMoving: null, until: null, lastAt: p.lastAt }
     return p.lastMoving === null && p.until === null ? p : next
   }
