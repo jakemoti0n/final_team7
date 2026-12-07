@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
+import { passingOn } from './passing'
 
 // 겨울(크리스마스) 꾸밈: display.json "theme": "winter" (데모는 ?theme=winter로 미리 본다). ui/DESIGN.md §6
 const screen = (page: Page) => page.getByTestId('display-screen')
@@ -13,6 +14,7 @@ const qrOnTop = (qr: Locator) => qr.evaluate(svg => {
 
 test('winter display demo: lights, hat, snow behind the cards, bell on passing, QR never covered', async ({ page }) => {
   test.setTimeout(90000)
+  await passingOn(page)   // 저장소 display.json은 「지나갑니다」 꺼짐. 종을 보려고 켠다
   mkdirSync('../artifacts', { recursive: true })
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto('/display?demo&theme=winter')

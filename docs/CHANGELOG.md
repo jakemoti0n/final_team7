@@ -8,6 +8,16 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-07 (104) 데모 하단 화면(`/display?demo`)도 「LIMBO가 지나갑니다」 끔(`timing.passing_s` `0`)을 따른다
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build --force-recreate`. `display.json`은 (103) 그대로. 열려 있는 데모 화면은 한 번 새로 고침
+
+**변경**
+- 하단 화면 데모(`useDisplayData`): 소리·나무 문구와 함께 서버 `display/content`의 `passing_s`가 `0`인지도 빌려, 꺼져 있으면 데모에서도 창·소리 없음. 켜져 있으면 데모의 짧은 시간(5 s), 못 받으면 켜짐. 장면 길이는 데모 값 그대로(미리 보기가 금방 돌게). 페이지를 열 때 한 번 읽는다
+- 문서: `ui/DESIGN.md` §6, `guides/README.md` 「끄기」
+- 시험: e2e 「꺼짐이면 데모에도 안 뜨고 회전이 멈추지 않는다」 추가(예전 코드에서 실패 확인). 창을 보는 데모 시험은 `e2e/passing.ts`로 응답의 `passing_s`만 켜서 본다. 단위 105, e2e 전체 60 통과(Chrome)
+
 ## 2026-12-07 (103) 로봇 하단 디스플레이의 「LIMBO가 지나갑니다」 창을 끌 수 있게: `display.json`의 `timing.passing_s` `0` = 끔. 저장소 기본은 꺼짐
 
 **할 일**

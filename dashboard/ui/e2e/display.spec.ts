@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
+import { passingOn } from './passing'
 // 로봇 하단 디스플레이(/display): 로그인 없이 읽기만, 1920×1080 한 장. 8017 서버는 visitor_enabled: true,
 // display_dir은 저장소의 dashboard/guides/display (시험은 이 파일을 바꾸지 않고, 필요하면 응답을 가로챈다)
 
@@ -17,6 +18,9 @@ function telemetry(patrol: boolean) {
 }
 
 const screen = (page: Page) => page.getByTestId('display-screen')
+
+// 저장소 display.json은 「지나갑니다」 꺼짐. 데모의 회전·창 시험은 켜진 상태를 기준으로 쓴다 (꺼짐은 따로 시험)
+test.beforeEach(async ({ page }) => { await passingOn(page) })
 
 /** 화면에 보이는 글자 중 가장 작은 글자 크기(px, 1920×1080 기준). DEMO 표시·남은 시간·소리 안내(운영자용)는 뺀다 */
 const smallestText = (page: Page) => page.evaluate(() => {
@@ -185,6 +189,25 @@ test('display is off unless the visitor guide is enabled', async ({ request }) =
 })
 
 // ---- 장면 ④ 「LIMBO가 지나갑니다」 ----
+
+test('passing off in display.json: the demo never shows it and keeps rotating', async ({ page, request }) => {
+  test.setTimeout(40000)
+  expect((await (await request.get('/api/v1/display/content')).json()).timing.passing_s).toBe(0)   // 저장소 기본은 꺼짐
+  await page.unroute('**/api/v1/display/content')                                   // 서버 응답 그대로
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/display?demo')
+  const opened = Date.now()
+  await expect(screen(page)).toHaveAttribute('data-scene', 'location')
+  // 데모 로봇은 3 s에 출발한다(켜져 있으면 3~8 s에 뜸). 기다려 주는 검사(toHaveCount)는 내려갈 때까지 기다리므로 한 번씩만 센다
+  const seen: number[] = []
+  while (Date.now() - opened < 10000) {
+    seen.push(await page.getByTestId('display-passing').count())
+    await page.waitForTimeout(250)
+  }
+  expect(seen.every(n => n === 0)).toBe(true)
+  // 켜져 있었다면 회전이 5 s 멈춰 17 s에 ②. 꺼져 있으면 12 s에 ②
+  await expect(screen(page)).toHaveAttribute('data-scene', 'slides', { timeout: 15000 - (Date.now() - opened) })
+})
 
 const WAV = Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.alloc(28)])
 

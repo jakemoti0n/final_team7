@@ -15,7 +15,8 @@ export interface DisplayData {
 /**
  * 하단 디스플레이 데이터. 방문자 상태(/api/v1/visitor/state)를 3초마다 받고,
  * 그 안의 display 판이 바뀔 때만 내용(/api/v1/display/content)을 다시 받는다. demo면 상태·내용은 지어내고,
- * 소리 파일과 나무 문구만 서버에 있으면 빌려 쓴다(소리가 없으면 브라우저 한국어 음성, 문구가 없으면 기본 문구).
+ * 소리 파일·나무 문구·「지나갑니다」 끔(timing.passing_s 0)만 서버에 있으면 빌려 쓴다(소리가 없으면 브라우저 한국어 음성, 문구가 없으면 기본 문구,
+ * 못 받으면 「지나갑니다」는 켜짐). 장면 길이는 데모의 짧은 값 그대로(미리 보기가 금방 돌게).
  */
 export function useDisplayData(demo: boolean): DisplayData {
   const [data, setData] = useState<Omit<DisplayData, 'content'>>({ state: null, problem: false, closed: false })
@@ -67,17 +68,19 @@ export function useDisplayData(demo: boolean): DisplayData {
   }, [demo, wanted, content?.revision, data.state])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // 데모도 서버에 소리 파일(display.json의 sound)이 있으면 그것을 튼다. 브라우저 음성(Linux는 espeak-ng)은 한국어가 뭉개져 들린다.
-  // 나무 문구(eco.text)도 빌려, 운영자가 고친 문구를 데모에서 세 상태 모두 미리 볼 수 있게 한다
-  const [borrowed, setBorrowed] = useState<Pick<DisplayContent, 'sound' | 'eco'> | null>(null)
+  // 나무 문구(eco.text)도 빌려, 운영자가 고친 문구를 데모에서 세 상태 모두 미리 볼 수 있게 한다.
+  // 「지나갑니다」를 서버에서 껐으면(passing_s 0) 데모도 띄우지 않는다. 켜져 있으면 데모의 짧은 시간(5 s)으로
+  const [borrowed, setBorrowed] = useState<(Pick<DisplayContent, 'sound' | 'eco'> & { passingOff: boolean }) | null>(null)
   useEffect(() => {
     if (!demo) return
     const controller = new AbortController()
     fetch('/api/v1/display/content', { signal: controller.signal, cache: 'no-store' })
-      .then(r => r.ok ? r.json() : null).then(body => { const c = parseDisplayContent(body); setBorrowed(c && { sound: c.sound, eco: c.eco }) })
+      .then(r => r.ok ? r.json() : null).then(body => { const c = parseDisplayContent(body); setBorrowed(c && { sound: c.sound, eco: c.eco, passingOff: c.timing.passing_s === 0 }) })
       .catch(() => {})
     return () => controller.abort()
   }, [demo])
   const shown = useMemo(() => demo && content
-    ? { ...content, sound: borrowed?.sound ?? null, eco: { enabled: true, text: borrowed?.eco?.text } } : content, [demo, content, borrowed])
+    ? { ...content, sound: borrowed?.sound ?? null, eco: { enabled: true, text: borrowed?.eco?.text },
+        timing: borrowed?.passingOff ? { ...content.timing, passing_s: 0 } : content.timing } : content, [demo, content, borrowed])
   return { ...data, content: shown }
 }
