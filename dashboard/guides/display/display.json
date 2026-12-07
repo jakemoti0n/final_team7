@@ -2,9 +2,14 @@
   "version": 1,
   "message": "메리 크리스마스! 쓰레기는 LIMBO에게 주세요.",
   "schedule": [
-    {"date": null, "start": "14:00", "end": "14:30", "title": "개회", "place": null},
-    {"date": null, "start": "14:30", "end": "15:10", "title": "LIMBO 데모", "place": null},
-    {"date": null, "start": "15:10", "end": "15:40", "title": "Q&A", "place": null}
+    {"date": "2026-12-10", "start": "09:00", "end": "09:30", "title": "행사장 도착", "place": null},
+    {"date": "2026-12-10", "start": "09:30", "end": "10:00", "title": "출석 체크 및 발표 준비", "place": null},
+    {"date": "2026-12-10", "start": "10:00", "end": "11:45", "title": "오전 발표 (6개 팀)", "place": "3층 세미나실 301~306호"},
+    {"date": "2026-12-10", "start": "11:45", "end": "13:00", "title": "점심시간", "place": null},
+    {"date": "2026-12-10", "start": "13:00", "end": "14:45", "title": "오후 발표 1부 (6개 팀)", "place": "3층 세미나실 301~306호"},
+    {"date": "2026-12-10", "start": "14:45", "end": "15:05", "title": "휴식 (20분)", "place": null},
+    {"date": "2026-12-10", "start": "15:05", "end": "17:00", "title": "오후 발표 2부 (6개 팀)", "place": "3층 세미나실 301~306호"},
+    {"date": "2026-12-10", "start": "17:00", "end": null, "title": "마무리 및 심사 결과 취합, 해산", "place": null}
   ],
   "slides": [],
   "sound": "passing.mp3",
