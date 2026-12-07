@@ -240,11 +240,6 @@ export function passingText(robot: VisitorRobot | null) {
 export const PASSING_SPEECH = '림보가 지나갑니다. 길을 조금 비켜 주세요.'
 
 // ---- 장면 ⑤ 환경 피드백: 문구 3상태, 그림 5단계 ----
-/** 확인 방법별로 화면에 밝히는 말. 사람이 검수한 것처럼 쓰지 않는다 (PRD v0.3.2: AI 확인은 「AI 확인」) */
-const METHOD_LABEL: Record<string, string> = {
-  ai_bin_inspection: 'AI 확인', human_audit: '직접 확인', sensor_verified: '센서 확인', verified_route_log: '기록 확인',
-}
-
 /** 장면 ⑤ 기본 문구. 부정은 부드럽게: 탓하거나 겁주지 않고 다음에 할 일을 알려 준다 (PRD v0.3.2). 수거함은 일반/재활용 두 칸 */
 export const ECO_TEXT: EcoWords = {
   kicker: '우리가 함께 키우는 나무',
@@ -263,7 +258,7 @@ export interface EcoText {
   picture: EcoPicture      // 그림
   kicker: string           // 제목 위 작은 줄
   title: string            // 크게
-  detail: string | null    // 작게: "수거함을 비운 뒤 · AI 확인 90 % 바르게" (판정이 됐을 때만)
+  detail: string | null    // 크게 성공률만: "90 %" (판정이 됐을 때만)
   hint: string | null      // 부정일 때 다음에 무엇을 하면 되는지
 }
 
@@ -278,9 +273,8 @@ export function ecoText(eco: EcoView | null | undefined, words?: Partial<EcoWord
   if (!eco || eco.state === 'initial' || eco.total == null || eco.correct == null) {
     return { tree: 'initial', picture: 0, kicker: w.kicker, title: w.initial, detail: null, hint: null }
   }
-  const how = METHOD_LABEL[eco.method ?? ''] ?? '확인'
   const rate = typeof eco.rate_percent === 'number' ? eco.rate_percent : eco.total ? Math.floor(100 * eco.correct / eco.total) : 0
-  const detail = `수거함을 비운 뒤 · ${how} ${rate} % 바르게`
+  const detail = `${rate} %`
   // 단계가 빠졌으면(검사를 거치지 않은 값) 상태에서 보수적으로: 긍정 75, 부정 50
   const picture = eco.level ? PICTURE[eco.level] : eco.state === 'positive' ? 75 : 50
   if (eco.state === 'positive') return { tree: 'positive', picture, kicker: w.kicker, title: w.positive, detail, hint: null }

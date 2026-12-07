@@ -257,7 +257,7 @@ describe('scene ⑤ eco tree (PRD v0.3.6)', () => {
     expect(scenes(2, false, false)).toEqual(['location:40', 'slides:30', 'location:40'])   // display.json에서 끔
   })
 
-  it('shows numbers only when judged, says who checked, and speaks softly when negative', () => {
+  it('shows the rate only when judged, and speaks softly when negative', () => {
     const initial = ecoText({ state: 'initial' })
     expect(initial).toEqual({ tree: 'initial', picture: 0, kicker: '우리가 함께 키우는 나무', title: '분리수거 결과를 모으는 중이에요', detail: null, hint: null })
     expect(ecoText(null)).toEqual(initial)        // 서버와 끊김·예전 서버
@@ -265,17 +265,17 @@ describe('scene ⑤ eco tree (PRD v0.3.6)', () => {
     const good = ecoText({ state: 'positive', level: 4, rate_percent: 90, correct: 18, total: 20, method: 'ai_bin_inspection' })
     expect(good.tree).toBe('positive')
     expect(good.picture).toBe(100)
-    expect(good.detail).toBe('수거함을 비운 뒤 · AI 확인 90 % 바르게')
+    expect(good.detail).toBe('90 %')
     expect(good.hint).toBeNull()
     const bad = ecoText({ state: 'negative', level: 2, rate_percent: 65, correct: 13, total: 20, method: 'human_audit' })
     expect(bad.tree).toBe('negative')
     expect(bad.picture).toBe(50)
-    expect(bad.detail).toBe('수거함을 비운 뒤 · 직접 확인 65 % 바르게')
+    expect(bad.detail).toBe('65 %')
     expect(bad.hint).toBe('재활용할 수 있는 것은 재활용 칸, 나머지는 일반 칸에 넣어 주세요')
     for (const word of ['잘못', '실패', '오염', '위험']) expect(bad.title + bad.hint).not.toContain(word)
-    expect(ecoText({ state: 'positive', rate_percent: 90, correct: 18, total: 20, method: 'new_method' }).detail).toContain('· 확인 90 %')
+    expect(ecoText({ state: 'positive', rate_percent: 90, correct: 18, total: 20, method: 'new_method' }).detail).toBe('90 %')
     // 예전 서버처럼 rate_percent가 빠지면 건수로 내림
-    expect(ecoText({ state: 'negative', correct: 2, total: 3, method: 'ai_bin_inspection' }).detail).toBe('수거함을 비운 뒤 · AI 확인 66 % 바르게')
+    expect(ecoText({ state: 'negative', correct: 2, total: 3, method: 'ai_bin_inspection' }).detail).toBe('66 %')
   })
 
   it('uses the words from display.json and falls back to the defaults for the missing ones', () => {
@@ -284,7 +284,7 @@ describe('scene ⑤ eco tree (PRD v0.3.6)', () => {
     const words = { kicker: '함께 키워요', initial: '모으는 중', positive: '최고예요', negative: '조금 더 힘내요', negative_hint: '칸을 확인해 주세요' }
     expect(ecoText({ state: 'initial' }, words)).toEqual({ tree: 'initial', picture: 0, kicker: '함께 키워요', title: '모으는 중', detail: null, hint: null })
     expect(ecoText(good, words)).toMatchObject({ tree: 'positive', kicker: '함께 키워요', title: '최고예요', hint: null })
-    expect(ecoText(bad, words)).toMatchObject({ title: '조금 더 힘내요', hint: '칸을 확인해 주세요', detail: '수거함을 비운 뒤 · AI 확인 65 % 바르게' })
+    expect(ecoText(bad, words)).toMatchObject({ title: '조금 더 힘내요', hint: '칸을 확인해 주세요', detail: '65 %' })
     // 일부만 주면 나머지는 기본, 안내 줄은 null로 없앤다
     expect(ecoText(bad, { negative: '조금 더 힘내요' })).toMatchObject({ kicker: ECO_TEXT.kicker, title: '조금 더 힘내요', hint: ECO_TEXT.negative_hint })
     expect(ecoText(bad, { negative_hint: null }).hint).toBeNull()
