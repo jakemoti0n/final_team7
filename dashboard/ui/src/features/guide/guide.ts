@@ -1,6 +1,6 @@
 /**
- * 방문자 안내 약도: 서버 guide_yaml과 같은 형식 (dashboard/server/guide.py). 좌표는 지도와 같은 m.
- * 관제 화면 '약도 편집'이 그리고, 방문자 화면이 보여 준다.
+ * 안내 약도: 서버 guide_yaml과 같은 형식 (dashboard/server/guide.py). 좌표는 지도와 같은 m.
+ * 관제 화면 '약도 편집'이 그린다. 방문자 화면에는 그리지 않고, 서버가 구역 이름을 하단 디스플레이 위치 문구에 쓴다.
  */
 import type { MapInfo } from '../../map'
 

@@ -45,7 +45,7 @@ export function GuideCanvas({ guide, map, background, opacity, showWaypoints, pr
   const boundsKey = `${bounds.x_min},${bounds.y_min},${bounds.x_max},${bounds.y_max}`
   useEffect(() => { setBox(mapView()) }, [boundsKey, !!map])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    // 미리보기: 방문자 화면처럼 그린 것에 맞춘다. 끝나면 보던 범위로
+    // 약도만 보기: 그린 것에 맞춘다. 끝나면 보던 범위로
     if (previewMode) { editBox.current = box; const c = contentBox(guide); setBox(c ? viewBoxAround(c, 1.5) : viewBoxOf(bounds)) }
     else if (editBox.current) { setBox(editBox.current); editBox.current = null }
   }, [previewMode])   // eslint-disable-line react-hooks/exhaustive-deps

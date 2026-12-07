@@ -2,7 +2,7 @@
 import type { Tone } from '../../status'
 import type { MapInfo } from '../../map'
 import { demoGuide } from '../guide/demoGuide'
-import { iconNames, type Area, type Bounds, type Category, type Guide, type Marker, type Transform } from '../guide/guide'
+import type { Area } from '../guide/guide'
 
 export type VisitorStatus = 'patrolling' | 'paused' | 'idle' | 'checking' | 'offline'
 export interface VisitorPosition { x: number; y: number; stale: boolean; age_s: number | null }
@@ -14,7 +14,7 @@ export interface VisitorRobot {
   area?: string | null; next_area?: string | null; progress?: VisitorProgress | null; moving?: boolean | null
 }
 export interface VisitorMap { resolution: number; origin: number[]; width: number; height: number; image: string | null; sketch?: string | null }
-/** guide: 안내 약도의 판(revision). 바뀌면 GET /api/v1/visitor/guide로 다시 받는다. 없으면 null (자동 약도가 메인) */
+/** guide: 안내 약도의 판(revision). 방문자 화면은 약도를 그리지 않아 쓰지 않는다 */
 /** display: 하단 디스플레이 내용(일정·팜플렛)의 판. 바뀌면 GET /api/v1/display/content로 다시 받는다 */
 /** eco: 분리수거 성공률 판정 (하단 디스플레이 장면 ⑤ 나무). initial이면 숫자 없음. 예전 서버면 없다 */
 /** theme: 계절 꾸밈 (display.json의 theme, 지금은 'winter'만). 없거나 모르는 값이면 꾸밈 없음 (features/theme) */
@@ -32,12 +32,6 @@ export type EcoTree = 'initial' | 'positive' | 'negative'
 export type EcoLevel = 1 | 2 | 3 | 4
 /** 서버가 판정한 나무 상태. 단계와 숫자(성공률·건수·확인 방법)는 positive·negative일 때만 */
 export interface EcoView { state: EcoTree; level?: EcoLevel; rate_percent?: number; correct?: number; total?: number; method?: string }
-/** 방문자용 안내 약도 (관제 화면 '약도 편집'에서 그림). 기준점·지도 이름·순찰 지점은 없다 */
-export interface VisitorGuide {
-  revision: string; bounds: Bounds; categories: Category[]; areas: Area[]; markers: Marker[]
-  image: { file: string; width: number; height: number; transform: Transform; show_areas: boolean; url: string } | null
-}
-
 /** 방문자에게 보이는 상태 문구. 색만으로 구분하지 않도록 배지 기호(Badge)와 함께 쓴다 */
 export const visitorStatus: Record<VisitorStatus, { label: string; tone: Tone }> = {
   patrolling: { label: '순찰 중', tone: 'good' },
@@ -83,28 +77,6 @@ function validEco(e: EcoView) {
   const { rate_percent: rate, correct, total, method } = e
   return Number.isInteger(correct) && Number.isInteger(total) && correct! >= 0 && total! > 0 && correct! <= total!
     && finite(rate) && rate! >= 0 && rate! <= 100 && typeof method === 'string'
-}
-
-const color = (v: unknown) => typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v)
-const point = (p: unknown) => Array.isArray(p) && p.length === 2 && finite(p[0]) && finite(p[1])
-
-/** 방문자 약도 응답 검사. 모양이 다르면 null (그리지 않고 자동 약도로) */
-export function parseVisitorGuide(value: unknown): VisitorGuide | null {
-  const g = value as VisitorGuide
-  if (!g || typeof g.revision !== 'string' || !g.bounds || !['x_min', 'y_min', 'x_max', 'y_max'].every(k => finite(g.bounds[k as keyof Bounds]))) return null
-  if (!Array.isArray(g.categories) || !g.categories.every(c => c && typeof c.key === 'string' && typeof c.label === 'string' && color(c.color) && (iconNames as readonly string[]).includes(c.icon))) return null
-  if (!Array.isArray(g.areas) || !g.areas.every(a => a && typeof a.name === 'string' && typeof a.category === 'string' && Array.isArray(a.polygon) && a.polygon.length >= 3 && a.polygon.every(point))) return null
-  if (!Array.isArray(g.markers) || !g.markers.every(m => m && typeof m.name === 'string' && typeof m.category === 'string' && finite(m.x) && finite(m.y))) return null
-  const i = g.image
-  if (i !== null && (!i || typeof i.url !== 'string' || !i.url.startsWith('/api/v1/visitor/guide/image/') || !finite(i.width) || !finite(i.height)
-    || !Array.isArray(i.transform) || i.transform.length !== 6 || !i.transform.every(finite) || typeof i.show_areas !== 'boolean')) return null
-  return g
-}
-
-/** 약도 그리기(GuideDrawing)용으로 */
-export function asGuide(g: VisitorGuide): Guide {
-  return { version: 1, map: null, bounds: g.bounds, categories: g.categories, areas: g.areas, markers: g.markers,
-    image: g.image ? { file: g.image.file, width: g.image.width, height: g.image.height, transform: g.image.transform, points: [], show_areas: g.image.show_areas } : null }
 }
 
 /** 지도 그리기용 (MapInfo의 좌표 변환을 그대로 쓴다. 방문자 화면에는 순찰 지점이 없다) */
@@ -173,10 +145,4 @@ export function demoVisitorState(t: number, now = new Date()): VisitorState {
         area: areaAt(areas, -4.5, 1), next_area: null, progress: null, moving: false },
     ],
   }
-}
-
-/** 데모 안내 약도: 관제 화면 데모(/demo?page=guide)와 같은 예시 구역 */
-export function demoVisitorGuide(): VisitorGuide {
-  const g = demoGuide()
-  return { revision: 'demo', bounds: g.bounds, categories: g.categories, areas: g.areas, markers: g.markers, image: null }
 }

@@ -39,7 +39,7 @@ export function MainImage({ guide, demo, map, mapHref, apply, onCalibrate, onMes
         return
       }
       apply(g => ({ ...g, image: { file: info.file, width: info.width, height: info.height, transform: templateTransform(g.bounds, ppm), points: [], show_areas: g.image?.show_areas ?? false } }))
-      onMessage('틀로 그린 그림을 그리기 영역에 맞춰 놓았습니다. 저장하면 방문자 화면에 쓰입니다.')
+      onMessage('틀로 그린 그림을 그리기 영역에 맞춰 놓았습니다. 그림 위에 구역을 그려 이름을 붙이세요.')
     } catch (err) { onMessage(err instanceof Error ? err.message : '그림을 올리지 못했습니다.') }
     finally { setBusy(false) }
   }
@@ -59,18 +59,18 @@ export function MainImage({ guide, demo, map, mapHref, apply, onCalibrate, onMes
       }} />구역 그리기</label>
       <label className="guide-check"><input type="radio" name="guide-main" checked={showImageTools} onChange={() => setImageMode(true)} />그림 파일</label>
     </div>
-    {!showImageTools && <p className="muted">그린 구역과 이름이 방문자 화면의 약도가 됩니다.</p>}
+    {!showImageTools && <p className="muted">로봇이 들어 있는 구역의 이름이 하단 디스플레이(/display)의 위치 문구(「○○에 있어요」)가 됩니다.</p>}
     {showImageTools && <>
       {image ? <div className="guide-image-info" data-testid="guide-image-info">
         <strong>{image.width}×{image.height} px</strong>
         <small className="muted">{image.points.length ? `기준점 ${image.points.length}개로 맞춤` : '틀 크기로 맞춤'} · {image.file}</small>
-        <label className="guide-check"><input type="checkbox" checked={image.show_areas} onChange={e => apply(g => g.image ? { ...g, image: { ...g.image, show_areas: e.target.checked } } : g)} />그림 위에 그린 구역도 보이기 (방문자 화면)</label>
+        <label className="guide-check"><input type="checkbox" checked={image.show_areas} onChange={e => apply(g => g.image ? { ...g, image: { ...g.image, show_areas: e.target.checked } } : g)} />그림 위에 그린 구역도 보이기</label>
         <label>그림 진하기 (편집 화면에서만)<input type="range" min="0.1" max="1" step="0.1" value={imageOpacity} onChange={e => setImageOpacity(Number(e.target.value))} /></label>
         <div className="guide-row">
           <button type="button" onClick={() => onCalibrate({ file: image.file, width: image.width, height: image.height }, image.points)}>기준점으로 다시 맞추기</button>
           <button type="button" className="danger" onClick={() => apply(g => ({ ...g, image: null }))}>그림 빼기</button>
         </div>
-      </div> : <p className="muted">방문자 화면에 보일 약도 그림(PNG·JPG·WebP, {MAX_IMAGE_MB} MB까지)을 올립니다. 그림 위의 로봇 위치가 맞으려면 지도와 위치를 맞춰야 합니다.</p>}
+      </div> : <p className="muted">구역을 따라 그릴 바탕 그림(PNG·JPG·WebP, {MAX_IMAGE_MB} MB까지)을 올립니다. 그림을 따라 그린 구역이 실제 위치와 맞으려면 지도와 위치를 맞춰야 합니다.</p>}
       <ol className="guide-steps">
         <li><span>새로 그린다면: 틀을 받아 그 위에 그리고 <b>크기를 그대로</b> 내보내세요.</span>
           <span className="guide-row">{TEMPLATE_PX_PER_M.map(ppm => <button key={ppm} type="button" disabled={busy} onClick={() => void download(ppm)}>틀 내려받기 ({templateSize(guide.bounds, ppm).join('×')})</button>)}</span></li>

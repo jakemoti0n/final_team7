@@ -68,7 +68,7 @@ function Categories({ guide, apply }: { guide: Guide; apply: (next: Guide | ((g:
   const change = (key: string, patch: Partial<Category>) => apply(g => ({ ...g, categories: g.categories.map(c => c.key === key ? { ...c, ...patch } : c) }))
   return <section aria-label="구역 종류" className="guide-section">
     <h3>구역 종류 <small>{guide.categories.length}개</small></h3>
-    <p className="muted">색·이름·아이콘은 방문자 화면에 그대로 보입니다. 쓰고 있는 종류는 지울 수 없습니다.</p>
+    <p className="muted">색·아이콘은 이 편집 화면에서 구분하는 데만 씁니다. 쓰고 있는 종류는 지울 수 없습니다.</p>
     <ul className="guide-categories">{guide.categories.map(c => <li key={c.key} data-testid="guide-category">
       <input type="color" value={c.color.toLowerCase()} aria-label={`${c.label} 색`} onChange={e => change(c.key, { color: e.target.value.toUpperCase() })} />
       <CategoryLabel category={c} onChange={label => change(c.key, { label })} />

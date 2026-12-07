@@ -6,7 +6,7 @@ const OUTLINE = '#2E3A33'
 
 /**
  * 약도의 구역·표시점·이름표. SVG 좌표는 미터(x 그대로, y 뒤집음)라서 바깥 svg의 viewBox만 정하면 된다.
- * 편집 화면과 방문자 화면이 같이 쓴다. data-hit은 편집 화면이 누른 대상을 찾는 데 쓴다.
+ * 편집 화면(그리기 판·약도만 보기)이 쓴다. data-hit은 편집 화면이 누른 대상을 찾는 데 쓴다.
  */
 export interface PlacedImage { href: string; width: number; height: number; transform: Transform; opacity?: number }
 

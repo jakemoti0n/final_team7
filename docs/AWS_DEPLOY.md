@@ -130,7 +130,7 @@ nano .env
 | `ROBOT_TOKEN` | 로봇용 토큰. 아래 명령으로 만든다. **로봇 쪽에도 같은 값** |
 | `ECO_TOKEN` | (선택) 분리수거 성공률을 보내는 Raspberry Pi용 토큰. `ROBOT_TOKEN`과 **다른 값**으로 같은 명령으로 만든다. Pi에도 같은 값. 비우면 성공률을 받지 않고 하단 디스플레이의 나무는 초기 상태로만 보인다 |
 | `MAP_YAML`, `INITIAL_WAYPOINTS` | 지도와 처음 waypoint 파일. 서로 맞는 짝으로(`.env.example` 주석) |
-| `INITIAL_GUIDE` | (선택) 처음 방문자 안내 약도. `dashboard/guides/`에 커밋한 파일 이름. 비우면 빈 약도로 시작해 관제 화면 '약도 편집'에서 만든다 |
+| `INITIAL_GUIDE` | (선택) 처음 안내 약도(구역 이름을 하단 디스플레이가 씀). `dashboard/guides/`에 커밋한 파일 이름. 비우면 빈 약도로 시작해 관제 화면 '약도 편집'에서 만든다 |
 | `VISITOR_ENABLED` | 방문자 안내 화면(`/visitor`). 평소 `false`, 행사 때만 `true` (아래 「방문자 안내 켜고 끄기」) |
 
 ```bash

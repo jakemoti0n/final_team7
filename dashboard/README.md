@@ -4,7 +4,7 @@ FastAPI 수신·관제 서버와 React/TypeScript 관제 화면(LIMBO 관제). �
 
 
 - `/`: 실제 수신 화면. 순찰 상태에 따라 주행 시작·정지·재개가 한 버튼에 나타나며 waypoint 편집을 지원한다.
-- `/?page=guide`: **약도 편집**. 방문자 화면에 보일 구역(강의실·행사장·화장실·입구 등)과 이름을 기본 로봇의 지도 좌표 위에 그려 `guide_yaml`에 저장한다. 사각형·다각형·표시점, 구역 종류(색·이름·아이콘) 추가, 되돌리기, 방문자 미리보기. 메인 약도를 **그림 파일**(PNG·JPG·WebP)로 바꿀 수 있다: 틀을 내려받아 그 위에 그린 그림은 크기로, 이미 있는 안내도는 기준점 3쌍 이상으로 지도에 맞춘다. 순찰 중에도 편집할 수 있다(`docs/CONTROL_SCREEN.md` E)
+- `/?page=guide`: **약도 편집**. 하단 디스플레이 위치 문구(「○○에 있어요」)에 쓸 구역(강의실·행사장·화장실·입구 등)과 이름을 기본 로봇의 지도 좌표 위에 그려 `guide_yaml`에 저장한다. 사각형·다각형·표시점, 구역 종류(색·이름·아이콘) 추가, 되돌리기, 약도만 보기. 방문자 화면(`/visitor`)에는 약도를 그리지 않는다. 메인 약도를 **그림 파일**(PNG·JPG·WebP)로 바꿀 수 있다: 틀을 내려받아 그 위에 그린 그림은 크기로, 이미 있는 안내도는 기준점 3쌍 이상으로 지도에 맞춘다. 순찰 중에도 편집할 수 있다(`docs/CONTROL_SCREEN.md` E)
 - `/demo`: 독립 Mock 공급자. 실제 서버 API/WebSocket에 접속하지 않는다. 가상 데이터·알림·명령 결과는 이 페이지의 메모리에만 존재한다.
 - `/display`: **로봇 하단 디스플레이**(1920×1080 키오스크, 로그인 없음·조작 없음, `visitor_enabled`일 때만). 로봇 위치(약도 구역 이름)·상태·순찰 진행·행사 일정·`/visitor` QR과 팜플렛을 회전 규칙대로 돌린다. `?robot=LIMBO-02`로 붙은 로봇을 고르고(없으면 기본 로봇), `?demo`는 서버 없이 가상 데이터. 일정·팜플렛은 `display_dir` 폴더(`guides/README.md`). 장면 ⑤ 나무는 `POST /api/v1/eco`로 받은 분리수거 성공률(아래 「분리수거 성공률」). 설계는 `ui/DESIGN.md` 6절, 근거는 `signage/docs/PRD_로봇_하단_디스플레이_v0.3.md`
 - 서버 자체는 ROS2를 쓰지 않는다. 주행 시작·순찰 종료도 서버는 명령을 쌓기만 하고, **로봇 컴퓨터의 Bridge**가 그 컴퓨터에서 `patrol_node`를 띄우고 끈다. 그래서 서버를 ROS가 없는 다른 컴퓨터(예: AWS)에 두어도 된다. 로봇 쪽에는 ROS 2 Jazzy, 빌드된 `limbo_patrol`, Bridge가 필요하다. 한 로봇, 단일 프로세스, 메모리 최신 상태 및 최근 알림 100건을 지원한다. 서버 재시작 시 관제 상태가 초기화되며 브라우저 새로고침은 서버 이력을 지우지 않는다.
@@ -241,7 +241,7 @@ DASHBOARD_CONFIG=/absolute/path/config.json .venv/bin/python -m uvicorn server.a
 | `command_stop_response_timeout_s` / `command_stop_confirm_timeout_s` | 10초 / 30초. 순찰 종료 전용 (Nav2 목표 취소 후 노드 종료를 기다림) |
 | `map_yaml` | `limbo/src/limbo_navigation/maps/human_test_map.yaml`. 생략하면 지도 API가 404 |
 | `waypoints_yaml` | `limbo/src/limbo_patrol/config/test_waypoints.yaml`. 순찰 경로의 원본. 주행 시작 명령에 실려 로봇으로 간다 |
-| `guide_yaml` | `dashboard/guides/human_test_map_guide.yaml`(컨테이너는 `/data/guide.yaml`). 방문자 안내 약도 파일. 기본 로봇의 지도 좌표(m)로 그리고, 관제 화면이 읽고 쓰므로 **쓸 수 있는 곳**에 둔다. 파일이 없으면 빈 약도로 시작해 처음 저장할 때 만든다. 약도 그림은 옆 폴더 `<이름>_files/`(컨테이너는 `/data/guide_files/`). 생략하면 약도 API가 404 `guide_not_configured` |
+| `guide_yaml` | `dashboard/guides/human_test_map_guide.yaml`(컨테이너는 `/data/guide.yaml`). 안내 약도 파일(구역 이름을 하단 디스플레이가 씀). 기본 로봇의 지도 좌표(m)로 그리고, 관제 화면이 읽고 쓰므로 **쓸 수 있는 곳**에 둔다. 파일이 없으면 빈 약도로 시작해 처음 저장할 때 만든다. 약도 그림은 옆 폴더 `<이름>_files/`(컨테이너는 `/data/guide_files/`). 생략하면 약도 API가 404 `guide_not_configured` |
 | `display_dir` | `dashboard/guides/display`(컨테이너는 `/data/display`, 처음 시작 때 이미지의 기본 폴더를 복사). 로봇 하단 디스플레이 내용 폴더: `display.json`(일정·문구·팜플렛 목록·장면 길이·겨울 꾸밈 `theme`) + 팜플렛 그림(PNG·JPEG·WebP). 파일을 바꾸면 다음 요청에 반영된다. 방문자 화면처럼 `visitor_enabled`일 때만 열린다. 생략하면 디스플레이 API가 404 |
 | `eco_token_file` | `null`. 분리수거 성공률(`POST /api/v1/eco`) 토큰 파일. 환경 변수 `ECO_TOKEN`이 우선. 로봇 토큰과 같으면 서버가 시작하지 않는다 |
 | `eco_state_file` | `null`(컨테이너는 `/data/eco_state.json`). 수거함 비움 기준점 파일. 서버가 쓰므로 **쓸 수 있는 곳**에 둔다. 생략하면 기준점을 메모리에만 두어 서버를 다시 켜면 잊는다(시작 때 경고). 읽을 수 없는 파일이면 로그에 남기고 기준점 없이 시작 |
@@ -294,7 +294,7 @@ DASHBOARD_CONFIG=/absolute/path/config.json .venv/bin/python -m uvicorn server.a
 - 화면은 3초마다 받는다. 받지 못하면 「정보를 새로 받을 수 없습니다」와 함께 모든 위치를 마지막 위치로, 운행 대수는 「확인할 수 없습니다」로 바꾼다. 서버가 꺼지면(404) 「지금은 안내를 하지 않습니다」
 - 방문자 요청은 운영자 화면의 알림·revision을 바꾸지 않는다
 - **안내 약도**: 관제 화면 「약도 편집」에서 그린 약도(구역·이름 또는 그림)가 있으면 그것을 가운데에 크게 그리고 위치를 그 위에 바로 표시한다(약도가 지도와 같은 m 좌표). 왼쪽 아래 작은 창은 실제 지도(자동 약도)와 위치이고, 누르면 크게 열린다. 약도 범위 밖의 로봇은 「안내 약도 밖에 있습니다」. 약도가 없거나 비었거나 **다른 지도로 그린 것**이면 자동 약도가 메인. 약도는 판(`guide`)이 바뀔 때만 다시 받는다
-- 데모: `/visitor?demo`(서버를 부르지 않는 가상 로봇 3대, 예시 안내 약도). 서버 설정과 관계없이 열린다
+- 데모: `/visitor?demo`(서버를 부르지 않는 가상 로봇 3대). 서버 설정과 관계없이 열린다
 - 넣지 않은 것: 적재량(센서 없음), 내 위치·거리(실내 측위 없음), 수거 호출(로그인 없는 명령은 위험), 만족도 같은 근거 없는 숫자, 순찰 지점
 
 | 경로 | 역할 |
@@ -304,7 +304,7 @@ DASHBOARD_CONFIG=/absolute/path/config.json .venv/bin/python -m uvicorn server.a
 | `GET /api/v1/visitor/state` | `{"server_utc", "operating", "robots": [{"robot_id", "status", "position": {"x","y","stale","age_s"} \| null, "area", "next_area", "progress": {"done","total"} \| null, "moving"}], "map": {"resolution","origin","width","height","image","sketch"} \| null, "guide": "<판>" \| null, "display": "<판>" \| null, "theme": "winter" \| null, "eco": {"state", "rate_percent", "correct", "total", "method"}, "bin_fill": {"<로봇>": "empty"\|"filling"\|"near_full"}}`. `theme`: `display.json`의 계절 꾸밈(`/visitor`·`/display`가 같이 따름, 내용을 읽을 수 없으면 `null`). `guide`는 안내 약도의, `display`는 하단 디스플레이 내용의 revision(없으면 `null`). `area`: 로봇이 들어 있는 약도 구역 이름(겹치면 가장 작은 구역, 위치를 숨기면 같이 `null`). `progress`: 순찰 중·일시정지 중일 때 `done`=다음 목표 번호(0부터), `total`=지점 수. `next_area`: 다음 목표가 들어 있는 구역 이름(서버 waypoint 파일이 로봇이 도는 경로와 같을 때만). waypoint 이름·좌표는 내보내지 않는다. `moving`: 순찰 중이면서 직진 속도 ≥ `linear_threshold_mps`(제자리 회전 아님), 속도 값이 오래됐으면 `null`. `eco`: 분리수거 성공률 판정(`initial`·`positive`·`negative`), 숫자는 `positive`·`negative`일 때만(아래 「분리수거 성공률」). `bin_fill`: 로봇별 재활용 통 채움 단계(최근에 받은 로봇만, 모르면 그 로봇은 없음). `Cache-Control: no-store` |
 | `GET /api/v1/visitor/map.png` | 기본 로봇 지도 PNG |
 | `GET /api/v1/visitor/map_sketch.svg` | 기본 로봇 지도의 자동 약도 |
-| `GET /api/v1/visitor/guide` | 안내 약도 `{revision, bounds, categories, areas, markers, image: {file, width, height, transform, show_areas, url} \| null}`. 기준점·지도 이름·순찰 지점은 없다. 없으면 404 `guide_not_available` |
+| `GET /api/v1/visitor/guide` | (지금 `/visitor`는 쓰지 않음) 안내 약도 `{revision, bounds, categories, areas, markers, image: {file, width, height, transform, show_areas, url} \| null}`. 기준점·지도 이름·순찰 지점은 없다. 없으면 404 `guide_not_available` |
 | `GET /api/v1/visitor/guide/image/{file}` | 지금 약도가 쓰는 그림 하나만(올렸지만 저장하지 않은 그림은 404) |
 | `GET /api/v1/display/content` | 로봇 하단 디스플레이(`/display`) 내용 `{revision, message, schedule: [{date, start, end, title, place}], slides: [{file, width, height, type, url}], sound: {file, type, url} | null, eco: {enabled, text}, timing, theme}`(`text`는 `display.json`의 `eco.text` 중 준 것만). `display_dir`의 `display.json`(형식은 `server/display.py` 맨 위). 잘못 고치면 마지막 정상본(로그에 이유), 처음부터 없거나 잘못됐으면 503 `display_unavailable`, 설정이 없으면 404 `display_not_configured` |
 | `GET /api/v1/display/slides/{file}` | `display.json`의 `slides`에 적은 그림만(폴더에 있어도 목록에 없으면 404). 주소의 `?v=`가 내용 해시 |

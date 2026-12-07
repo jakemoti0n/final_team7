@@ -17,7 +17,7 @@ const tools: { key: Tool; label: string; hint: string }[] = [
   { key: 'marker', label: '표시점', hint: '입구·안내데스크처럼 점으로 표시할 곳을 누릅니다' },
 ]
 
-/** 약도 편집: 방문자 화면에 보일 구역과 이름을 지도 좌표(m) 위에 그린다. 기본 로봇의 지도 기준, 순찰 중에도 편집 가능 */
+/** 약도 편집: 하단 디스플레이 위치 문구에 쓸 구역과 이름을 지도 좌표(m) 위에 그린다(방문자 화면에는 그리지 않음). 기본 로봇의 지도 기준, 순찰 중에도 편집 가능 */
 export function GuidePage({ demo }: { demo: boolean }) {
   const data = useGuide(demo)
   const { doc, map, draft, problem, problems, conflict, saving, dirty } = data
@@ -79,7 +79,7 @@ export function GuidePage({ demo }: { demo: boolean }) {
     if (!calib || !calibFit) return
     const { guide, widened } = placeImage(draft, calib.image, completePairs(calib.pairs), calibFit.transform)
     data.apply(guide); setCalib(null)
-    setMessage(`그림을 기준점 ${completePairs(calib.pairs).length}개로 맞췄습니다 (평균 어긋남 ${calibFit.rms.toFixed(2)} m).${widened ? ' 그림이 들어가도록 그리기 영역을 넓혔습니다.' : ''} 저장하면 방문자 화면에 쓰입니다.`)
+    setMessage(`그림을 기준점 ${completePairs(calib.pairs).length}개로 맞췄습니다 (평균 어긋남 ${calibFit.rms.toFixed(2)} m).${widened ? ' 그림이 들어가도록 그리기 영역을 넓혔습니다.' : ''}`)
   }
   if (calib) return <section className="card guide-calibrate" aria-label="기준점으로 그림 맞추기">
     <h2 className="card-heading">기준점으로 그림 맞추기</h2>
@@ -106,7 +106,7 @@ export function GuidePage({ demo }: { demo: boolean }) {
     <section className="card guide-savebar" aria-label="약도 저장">
       <div>
         <strong role="status" data-testid="guide-status">{dirty ? `저장하지 않은 변경이 있습니다` : doc.exists ? '저장된 약도와 같습니다' : '아직 저장한 약도가 없습니다'}</strong>
-        <small className="muted">{demo ? '데모 약도입니다. 서버에 저장하지 않고 새로 고침하면 처음 상태로 돌아갑니다.' : `${doc.file} · 지도 ${doc.map} · 저장하면 방문자 화면에 바로 반영됩니다`}</small>
+        <small className="muted">{demo ? '데모 약도입니다. 서버에 저장하지 않고 새로 고침하면 처음 상태로 돌아갑니다.' : `${doc.file} · 지도 ${doc.map} · 저장하면 하단 디스플레이에 바로 반영됩니다`}</small>
       </div>
       <div className="guide-row">
         <button type="button" onClick={data.undo} disabled={!data.canUndo} title="Ctrl+Z">되돌리기</button>
@@ -126,16 +126,16 @@ export function GuidePage({ demo }: { demo: boolean }) {
         <div className="guide-toolbar">
           <div className="guide-tools" role="radiogroup" aria-label="그리기 도구">{tools.map(t => <button key={t.key} type="button" role="radio" aria-checked={tool === t.key} disabled={previewMode} onClick={() => setTool(t.key)}>{t.label}</button>)}</div>
           <label className="guide-new-category">새 항목 종류<span className="guide-row"><Swatch category={draft.categories.find(c => c.key === category)} /><select value={category} onChange={e => setCategory(e.target.value)}>{draft.categories.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}</select></span></label>
-          <label className="guide-check"><input type="checkbox" checked={previewMode} onChange={e => { setPreviewMode(e.target.checked); setTool('select') }} />방문자 미리보기</label>
+          <label className="guide-check"><input type="checkbox" checked={previewMode} onChange={e => { setPreviewMode(e.target.checked); setTool('select') }} />약도만 보기</label>
         </div>
-        <p className="guide-hint muted">{previewMode ? '방문자에게 보일 모습입니다. 지도 바탕·격자·순찰 지점은 빠집니다.' : current.hint}</p>
+        <p className="guide-hint muted">{previewMode ? '그린 것만 봅니다. 지도 바탕·격자·순찰 지점은 빠집니다.' : current.hint}</p>
         <GuideCanvas guide={draft} map={map} background={background} opacity={opacity} showWaypoints={showWaypoints} previewMode={previewMode}
           tool={tool} category={category} selection={selection} onSelect={setSelection} apply={data.apply} preview={data.preview} commit={data.commit} onMessage={setMessage} image={placed} />
         <div className="guide-toolbar guide-view">
           <label>지도 바탕<select value={background} onChange={e => setBackground(e.target.value as Background)} disabled={previewMode}>
             <option value="sketch" disabled={!map?.sketch}>자동 약도</option><option value="original" disabled={!map?.image}>원본 지도</option><option value="none">없음</option></select></label>
           <label>바탕 진하기<input type="range" min="0.1" max="1" step="0.1" value={opacity} onChange={e => setOpacity(Number(e.target.value))} disabled={previewMode || background === 'none'} /></label>
-          <label className="guide-check"><input type="checkbox" checked={showWaypoints} onChange={e => setShowWaypoints(e.target.checked)} disabled={previewMode} />순찰 지점 보기 (방문자에게는 안 보임)</label>
+          <label className="guide-check"><input type="checkbox" checked={showWaypoints} onChange={e => setShowWaypoints(e.target.checked)} disabled={previewMode} />순찰 지점 보기 (참고용)</label>
         </div>
         {message && <p className="guide-message" role="status" data-testid="guide-message">{message}</p>}
       </section>

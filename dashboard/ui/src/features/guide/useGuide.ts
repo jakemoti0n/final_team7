@@ -146,7 +146,7 @@ export function useGuide(demo: boolean) {
       }
       if (!isGuideDocument(body)) throw new Error('저장 응답 형식이 맞지 않습니다.')
       setDoc(body); setDraft(structuredClone(body.guide))
-      return `저장했습니다 (${body.file}). 방문자 화면에 바로 반영됩니다.`
+      return `저장했습니다 (${body.file}). 하단 디스플레이의 구역 이름에 바로 반영됩니다.`
     } finally { setSaving(false) }
   }, [demo, doc])
 
