@@ -328,7 +328,7 @@ test('eco tree from the server: five pictures by rate, softer words when negativ
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-tree', 'positive')
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-picture', '100')   // 90 % 이상
     await expect(page.getByTestId('display-eco-title')).toHaveText('분리수거를 잘하고 있어요!')
-    await expect(page.getByTestId('display-eco-detail')).toHaveText('수거함을 비운 뒤 · AI 확인 20건 중 18건 바르게')
+    await expect(page.getByTestId('display-eco-detail')).toHaveText('수거함을 비운 뒤 · AI 확인 90 % 바르게')
     await expect(page.getByTestId('display-eco-hint')).toHaveCount(0)
     await expect(page.getByTestId('display-bin-fill')).toHaveCount(0)                 // 채움 단계를 보내지 않는 Pi (v1·v2): 칸 없음
     await page.waitForTimeout(800)
@@ -346,7 +346,7 @@ test('eco tree from the server: five pictures by rate, softer words when negativ
     }
     // 부정(80 % 미만)이면 부드러운 문구와 다음에 할 일
     expect((await request.post('/api/v1/eco', { data: fillBody(13, 'filling') })).ok()).toBe(true)
-    await expect(page.getByTestId('display-eco-detail')).toHaveText(/13건/, { timeout: 6000 })
+    await expect(page.getByTestId('display-eco-detail')).toHaveText(/65 %/, { timeout: 6000 })
     // 이 로봇의 재활용 통 채움 칸 (문구 아래 왼쪽, QR 옆): 차는 중 2칸 → 거의 찼음 3칸
     const gauge = page.getByTestId('display-bin-fill')
     await expect(gauge).toHaveAttribute('data-level', 'filling')
@@ -361,7 +361,7 @@ test('eco tree from the server: five pictures by rate, softer words when negativ
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-tree', 'negative')
     await expect(page.getByTestId('display-eco')).toHaveAttribute('data-picture', '50')   // 65 %
     await expect(page.getByTestId('display-eco-title')).toHaveText('분리수거가 잘 안 되고 있어요')
-    await expect(page.getByTestId('display-eco-detail')).toHaveText('수거함을 비운 뒤 · AI 확인 20건 중 13건 바르게')
+    await expect(page.getByTestId('display-eco-detail')).toHaveText('수거함을 비운 뒤 · AI 확인 65 % 바르게')
     await expect(page.getByTestId('display-eco-hint')).toHaveText('재활용할 수 있는 것은 재활용 칸, 나머지는 일반 칸에 넣어 주세요')
     expect(await smallestText(page)).toBeGreaterThanOrEqual(40)
     // 두 줄이 되는 긴 문구도 1920 폭 안에 (넘치면 HUD 시계·작은 QR이 잘린다)
@@ -405,7 +405,7 @@ test('eco words from display.json: longest words fit, missing ones fall back, hi
     await expect(page.getByTestId('display-bin-fill')).toHaveAttribute('data-level', 'near_full')
     for (const other of ['display-eco-hint', 'display-mini-qr']) expect(await apart(page, 'display-bin-fill', other), other).toBe(true)
     await expect(page.getByTestId('display-eco-title')).toHaveText(words.negative)
-    await expect(page.getByTestId('display-eco-detail')).toHaveText('수거함을 비운 뒤 · AI 확인 20건 중 13건 바르게')   // 숫자 줄은 그대로
+    await expect(page.getByTestId('display-eco-detail')).toHaveText('수거함을 비운 뒤 · AI 확인 65 % 바르게')   // 숫자 줄은 그대로
     await expect(page.getByTestId('display-eco-hint')).toHaveText(words.negative_hint)
     // 가장 긴 문구도 1920 폭 안, 글 칸 아래 끝이 작은 QR 위에서 끝난다
     const qr = (await page.getByTestId('display-mini-qr').boundingBox())!

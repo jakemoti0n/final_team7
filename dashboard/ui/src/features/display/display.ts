@@ -260,7 +260,7 @@ export interface EcoText {
   picture: EcoPicture      // 그림
   kicker: string           // 제목 위 작은 줄
   title: string            // 크게
-  detail: string | null    // 작게: "수거함을 비운 뒤 · AI 확인 20건 중 18건 바르게" (판정이 됐을 때만)
+  detail: string | null    // 작게: "수거함을 비운 뒤 · AI 확인 90 % 바르게" (판정이 됐을 때만)
   hint: string | null      // 부정일 때 다음에 무엇을 하면 되는지
 }
 
@@ -268,6 +268,7 @@ export interface EcoText {
  * 나무 그림과 문구. 판정은 서버가 하고 화면은 state(문구)와 level(그림)만 본다(성공률을 다시 계산하지 않음).
  * 판정이 없거나(서버와 끊김·예전 서버·이상한 값) initial이면 숫자 없이 0단계(빈 나무).
  * 문구는 display.json의 eco.text(words), 빠진 것은 ECO_TEXT. 숫자 줄(detail)은 판정값으로 만든다
+ * (서버의 rate_percent = 나무 판정에 쓴 성공률, 없으면 correct/total을 내림)
  */
 export function ecoText(eco: EcoView | null | undefined, words?: Partial<EcoWords>): EcoText {
   const w = { ...ECO_TEXT, ...words }
@@ -275,7 +276,8 @@ export function ecoText(eco: EcoView | null | undefined, words?: Partial<EcoWord
     return { tree: 'initial', picture: 0, kicker: w.kicker, title: w.initial, detail: null, hint: null }
   }
   const how = METHOD_LABEL[eco.method ?? ''] ?? '확인'
-  const detail = `수거함을 비운 뒤 · ${how} ${eco.total}건 중 ${eco.correct}건 바르게`
+  const rate = typeof eco.rate_percent === 'number' ? eco.rate_percent : eco.total ? Math.floor(100 * eco.correct / eco.total) : 0
+  const detail = `수거함을 비운 뒤 · ${how} ${rate} % 바르게`
   // 단계가 빠졌으면(검사를 거치지 않은 값) 상태에서 보수적으로: 긍정 75, 부정 50
   const picture = eco.level ? PICTURE[eco.level] : eco.state === 'positive' ? 75 : 50
   if (eco.state === 'positive') return { tree: 'positive', picture, kicker: w.kicker, title: w.positive, detail, hint: null }

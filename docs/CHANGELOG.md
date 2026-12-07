@@ -8,6 +8,16 @@
 
 # 리팩터링 이후 (2026-10-02 ~, ktj 작업)
 
+## 2026-12-07 (102) 로봇 하단 디스플레이 장면 ⑤의 숫자 줄을 건수 대신 퍼센트로: 「수거함을 비운 뒤 · AI 확인 90 % 바르게」
+
+**할 일**
+- 서버: `git pull` → `dashboard/`에서 `docker compose up -d --build --force-recreate`. 설정·`display.json`은 그대로. 열려 있는 `/display`는 한 번 새로 고침
+
+**변경**
+- 하단 화면(`/display` 장면 ⑤): 작은 줄 「… 20건 중 18건 바르게」를 「… 90 % 바르게」로. 값은 서버 판정의 `rate_percent`(나무 단계를 정한 성공률, 내림), 없으면 `correct/total`을 내림. 판정 전에는 지금처럼 숫자 없음. 관제 화면 「분리수거 수거함」 건수 표시는 그대로
+- 문서: PRD 하단 디스플레이 표 예시, `ui/DESIGN.md` §6, `guides/README.md`
+- 시험: 단위 기대값 갱신·`rate_percent` 없는 경우 추가(104), e2e `display.spec` 12 통과(Chrome)
+
 ## 2026-12-05 (101) 재활용 통 채움 3단계를 관제 화면과 로봇 하단 디스플레이(장면 ⑤)에. Pi가 eco 전송에 bin_fill을 더해 보낸다(schema_version 3)
 
 **할 일**
